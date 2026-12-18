@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/black"
+    android:orientation="vertical"
+    tools:context=".ui.ScanCardActivity">
+
+    <!-- Top App Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:paddingStart="6dp"
+        android:paddingEnd="12dp">
+
+        <ImageButton
+            android:id="@+id/btnClose"
+            style="@style/Cardex.TopBarButton"
+            android:contentDescription="@string/action_close"
+            android:src="@drawable/ic_close"
+            app:tint="@color/textPrimary" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:text="@string/title_scan"
+            android:textColor="@color/primaryOrange"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <!-- Front / Back progress -->
+        <TextView
+            android:id="@+id/tvStepFront"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:background="@drawable/bg_pill"
+            android:paddingStart="10dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="3dp"
+            android:text="@string/step_front"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvStepBack"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_pill"
+            android:paddingStart="10dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="3dp"
+            android:text="@string/step_back"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSkipBack"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_skip_back"
+            android:textColor="@color/primaryOrangeLight"
+            android:visibility="gone"
+            tools:visibility="visible" />
+    </LinearLayout>
+
+    <!-- Camera or captured picture -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.camera.view.PreviewView
+            android:id="@+id/previewView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:scaleType="fillCenter" />
+
+        <com.rootminusone8004.cardex.ui.CardGuideView
+            android:id="@+id/guideView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <ImageView
+            android:id="@+id/ivCaptured"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/customSurfaceDarker"
+            android:importantForAccessibility="no"
+            android:padding="16dp"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
+        <com.rootminusone8004.cardex.ui.CornerAdjustView
+            android:id="@+id/cornerView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/customSurfaceDarker"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/tvHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginEnd="24dp"
+            android:background="@drawable/bg_pill"
+            android:backgroundTint="#CC2C2C2C"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:text="@string/hint_front"
+            android:textColor="@color/textPrimary"
+            android:textSize="13sp" />
+
+        <!-- Shown when the camera can't be used -->
+        <LinearLayout
+            android:id="@+id/layoutNoCamera"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/customDarkBackground"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="40dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="88dp"
+                android:layout_height="88dp"
+                android:background="@drawable/bg_circle_icon"
+                android:importantForAccessibility="no"
+                android:padding="22dp"
+                android:src="@drawable/ic_camera"
+                app:tint="@color/primaryOrangeLight" />
+
+            <TextView
+                android:id="@+id/tvNoCamera"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="@string/camera_permission_needed"
+                android:textColor="@color/textSecondary"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAllowCamera"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/action_allow_camera"
+                android:textColor="@color/white"
+                app:backgroundTint="@color/primaryOrange"
+                app:cornerRadius="20dp" />
+        </LinearLayout>
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            android:visibility="gone"
+            app:indicatorColor="@color/primaryOrange" />
+    </FrameLayout>
+
+    <!-- Camera controls -->
+    <LinearLayout
+        android:id="@+id/layoutCameraControls"
+        android:layout_width="match_parent"
+        android:layout_height="112dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/btnImport"
+            style="@style/Cardex.CameraSideButton"
+            android:contentDescription="@string/action_import"
+            android:src="@drawable/ic_photo_library" />
+
+        <ImageButton
+            android:id="@+id/btnFrame"
+            style="@style/Cardex.CameraSideButton"
+            android:layout_marginStart="14dp"
+            android:contentDescription="@string/action_frame_orientation"
+            android:src="@drawable/ic_crop_portrait" />
+
+        <ImageButton
+            android:id="@+id/btnCapture"
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginEnd="24dp"
+            android:background="@drawable/bg_shutter"
+            android:contentDescription="@string/action_capture" />
+
+        <ImageButton
+            android:id="@+id/btnTorch"
+            style="@style/Cardex.CameraSideButton"
+            android:contentDescription="@string/action_torch"
+            android:src="@drawable/ic_flash_off" />
+
+        <TextView
+            android:id="@+id/btnAuto"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="14dp"
+            android:background="@drawable/bg_circle_icon"
+            android:clickable="true"
+            android:contentDescription="@string/action_auto_desc"
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/action_auto"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Review controls -->
+    <LinearLayout
+        android:id="@+id/layoutReviewControls"
+        android:layout_width="match_parent"
+        android:layout_height="112dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRetake"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="@string/action_retake"
+            android:textColor="@color/primaryOrangeLight"
+            app:cornerRadius="24dp"
+            app:icon="@drawable/ic_refresh"
+            app:iconTint="@color/primaryOrangeLight"
+            app:strokeColor="@color/primaryOrangeLight" />
+
+        <ImageButton
+            android:id="@+id/btnCrop"
+            style="@style/Cardex.CameraSideButton"
+            android:layout_marginStart="10dp"
+            android:contentDescription="@string/action_crop"
+            android:src="@drawable/ic_crop" />
+
+        <ImageButton
+            android:id="@+id/btnRotate"
+            style="@style/Cardex.CameraSideButton"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@string/action_rotate"
+            android:src="@drawable/ic_rotate_right" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnAccept"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="@string/action_next_back"
+            android:textColor="@color/white"
+            app:backgroundTint="@color/primaryOrange"
+            app:cornerRadius="24dp"
+            app:icon="@drawable/ic_arrow_forward"
+            app:iconGravity="end"
+            app:iconTint="@color/white" />
+    </LinearLayout>
+
+    <!-- Corner adjustment controls -->
+    <LinearLayout
+        android:id="@+id/layoutCropControls"
+        android:layout_width="match_parent"
+        android:layout_height="112dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:visibility="gone">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCropCancel"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="@string/action_retake"
+            android:textColor="@color/primaryOrangeLight"
+            app:cornerRadius="24dp"
+            app:strokeColor="@color/primaryOrangeLight" />
+
+        <ImageButton
+            android:id="@+id/btnCropWhole"
+            style="@style/Cardex.CameraSideButton"
+            android:layout_marginStart="10dp"
+            android:contentDescription="@string/action_whole_photo"
+            android:src="@drawable/ic_fullscreen" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnCropApply"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:text="@string/action_crop_card"
+            android:textColor="@color/white"
+            app:backgroundTint="@color/primaryOrange"
+            app:cornerRadius="24dp"
+            app:icon="@drawable/ic_check"
+            app:iconTint="@color/white" />
+    </LinearLayout>
+</LinearLayout>

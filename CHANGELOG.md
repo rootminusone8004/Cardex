@@ -1,0 +1,24 @@
+# Change log
+
+All notable changes to this project are documented in this file.
+
+## [0.1.0] - 18-12-2026
+
+### Added
+- in-app camera to scan the front and back of a visiting card, with the torch, tap to focus and a guide frame for wide or upright cards
+- automatic edge detection: the card is outlined live, captured automatically when held steady, and cut out and straightened even when photographed at a slant; also works on imported photos
+- check the outline on the full photo before it is cropped: drag corners or whole sides (with a magnifier) when only part of the card was found, or use the whole photo; then review, rotate or retake each side
+- on-device text recognition of English and Bangla card text that fills in name, job title, company, phone numbers, emails, websites and address
+- reading in poor conditions: shadows, dim or uneven light, faded print and dark cards are evened out before reading; sideways or upside-down cards are turned the right way up
+- repair of common recognition slips in phone numbers, emails and web addresses; Bangla digits and labels understood; the company is matched against the email and web domain
+- Bangla interface, with an in-app language switch
+- optional two-way git sync with your own repository over HTTPS with an access token (Android 8.0 and newer):
+  - cards and photos are encrypted on the device with AES-256-GCM, using a key derived from your passphrase with PBKDF2-HMAC-SHA256; altered or moved files are rejected
+  - the passphrase is never stored; the derived key and the token are sealed with the Android Keystore and left out of backups
+  - the latest change wins, deletions are synced, and an edit made after a deletion on another device keeps the card
+  - runs automatically after changes and when the app opens, or on demand with Sync now; waits for a connection and retries network failures
+- review page to check and correct the recognised details before saving, with the raw recognised text for reference
+- saved cards list with search across every field and the card text
+- card page with tap-to-call, email, website and map actions, and long-press to copy
+- add a card to the phone's contacts or share it as text
+- edit and delete cards; swipe right on the list to delete

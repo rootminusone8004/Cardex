@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Orange shutter disc inside a white ring; dims while pressed. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <layer-list>
+            <item><shape android:shape="oval"><stroke android:width="4dp" android:color="@color/editTextHintColor" /></shape></item>
+            <item android:bottom="9dp" android:left="9dp" android:right="9dp" android:top="9dp">
+                <shape android:shape="oval"><solid android:color="@color/customSurfaceElevated" /></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item android:state_pressed="true">
+        <layer-list>
+            <item><shape android:shape="oval"><stroke android:width="4dp" android:color="@color/white" /></shape></item>
+            <item android:bottom="11dp" android:left="11dp" android:right="11dp" android:top="11dp">
+                <shape android:shape="oval"><solid android:color="@color/primaryOrangeDark" /></shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item><shape android:shape="oval"><stroke android:width="4dp" android:color="@color/white" /></shape></item>
+            <item android:bottom="9dp" android:left="9dp" android:right="9dp" android:top="9dp">
+                <shape android:shape="oval"><solid android:color="@color/primaryOrange" /></shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

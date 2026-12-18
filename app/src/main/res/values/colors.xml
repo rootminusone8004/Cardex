@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand Orange Colors -->
+    <color name="primaryOrange">#E64A19</color>
+    <color name="primaryOrangeDark">#D84315</color>
+    <color name="primaryOrangeLight">#FF7043</color>
+    <color name="orangeAccent">#FF5722</color>
+
+    <!-- Surfaces & Backgrounds -->
+    <color name="customDarkBackground">#2C2C2C</color>
+    <color name="customCard">#363636</color>
+    <color name="customSurfaceElevated">#424242</color>
+    <color name="customSurfaceDarker">#1E1E1E</color>
+
+    <!-- Text & Hints -->
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="textPrimary">#FFFFFF</color>
+    <color name="textSecondary">#BDBDBD</color>
+    <color name="editTextHintColor">#8D8D8D</color>
+
+    <!-- Status Colors -->
+    <color name="status_green">#4CAF50</color>
+    <color name="status_amber">#FFC107</color>
+    <color name="status_red">#F44336</color>
+
+    <!-- Sampled from fastlane icon.png so the adaptive icon background matches it exactly -->
+    <color name="ic_launcher_background">#E44919</color>
+</resources>

@@ -1,0 +1,143 @@
+<resources>
+    <string name="app_name" translatable="false">Cardex</string>
+
+    <!-- Main page -->
+    <string name="action_scan">Scan card</string>
+    <string name="search_hint">Search name, company, phone…</string>
+    <string name="empty_title">No cards yet</string>
+    <string name="empty_body">Tap “Scan card” and capture the front and back of a visiting card. Cardex reads the details and keeps the card on this device.</string>
+    <string name="empty_search">No cards match your search.</string>
+    <string name="card_count">%1$d cards</string>
+    <string name="card_count_one">1 card</string>
+    <string name="action_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_bangla" translatable="false">বাংলা</string>
+    <!-- Git sync -->
+    <string name="title_sync">Git sync</string>
+    <string name="action_sync">Git sync</string>
+    <string name="sync_intro">Keep your cards in a git repository you own (GitHub, GitLab, Gitea, Bitbucket…) and in step across your devices. Cards and photos are encrypted on this device with your passphrase before they are uploaded, so the repository only holds unreadable files.</string>
+    <string name="sync_unsupported">Git sync needs Android 8.0 or newer.</string>
+    <string name="sync_repo">Repository</string>
+    <string name="sync_encryption">Encryption</string>
+    <string name="field_repo_url">Repository address (https)</string>
+    <string name="hint_repo_url" translatable="false">https://github.com/you/cards.git</string>
+    <string name="field_branch">Branch</string>
+    <string name="field_username">User name on the git host</string>
+    <string name="field_token">Access token</string>
+    <string name="sync_token_help">Create a personal access token on your git host that can read and write this repository. A private repository is best.</string>
+    <string name="field_passphrase">Passphrase</string>
+    <string name="field_passphrase_confirm">Repeat passphrase</string>
+    <string name="sync_passphrase_help">Use the same passphrase on all your devices. It cannot be recovered: without it, the cards in the repository cannot be read.</string>
+    <string name="action_connect">Connect and sync</string>
+    <string name="sync_connect_failed">Could not connect</string>
+    <string name="error_url">Enter the repository’s https:// address</string>
+    <string name="error_url_credentials">Put the token in the token field, not in the address</string>
+    <string name="error_branch">Not a valid branch name</string>
+    <string name="error_required">Required</string>
+    <string name="error_passphrase_short">Use at least 8 characters</string>
+    <string name="error_passphrase_mismatch">The passphrases don’t match</string>
+    <string name="sync_branch_value">Branch: %1$s</string>
+    <string name="sync_auto">Sync automatically</string>
+    <string name="sync_auto_desc">After cards change and when Cardex opens, whenever there is a connection</string>
+    <string name="action_sync_now">Sync now</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="disconnect_title">Disconnect this repository?</string>
+    <string name="disconnect_body">Syncing stops, and the token and key are removed from this device. Your cards stay on this device and in the repository.</string>
+    <string name="sync_never">Not synced yet</string>
+    <string name="sync_last">Last synced %1$s · %2$d received, %3$d sent</string>
+    <string name="sync_running">Syncing…</string>
+    <string name="sync_waiting">Waiting for a connection…</string>
+    <string name="sync_done">Synced: %1$d received, %2$d sent</string>
+    <string name="sync_failed">Last sync failed. %1$s</string>
+    <string name="sync_error_auth">The git host refused the user name or token. Check them, and that the token can read and write this repository.</string>
+    <string name="sync_error_not_found">Repository not found. Check the address, and that the token can see the repository.</string>
+    <string name="sync_error_network">Could not reach the git host. Cardex will try again when there is a connection.</string>
+    <string name="sync_error_wrong_passphrase">Wrong passphrase for the cards in this repository.</string>
+    <string name="sync_error_passphrase_changed">The cards in this repository were set up again with another passphrase. Disconnect, then connect again with the new passphrase.</string>
+    <string name="sync_error_unsupported">This repository holds something other than Cardex cards, or cards from a newer version of Cardex.</string>
+    <string name="sync_error_corrupt">A file in the repository could not be read: %1$s</string>
+    <string name="sync_error_busy">The repository kept changing during sync. Try again.</string>
+    <string name="sync_error_other">Sync failed: %1$s</string>
+    <string name="saving_scan">Saving scan…</string>
+    <!-- Scan page -->
+    <string name="title_scan">Scan card</string>
+    <string name="step_front">Front</string>
+    <string name="step_back">Back</string>
+    <string name="hint_front">Fit the front of the card inside the frame</string>
+    <string name="hint_back">Now turn the card over and fit the back inside the frame</string>
+    <string name="hint_review_front">Is the front sharp and readable?</string>
+    <string name="hint_review_back">Is the back sharp and readable?</string>
+    <string name="action_capture">Take photo</string>
+    <string name="action_import">Import photo</string>
+    <string name="action_torch">Torch</string>
+    <string name="action_frame_orientation">Switch frame between wide and upright cards</string>
+    <string name="hint_hold_steady">Card found. Hold steady…</string>
+    <string name="hint_card_found">Card found. Tap the shutter to take it.</string>
+    <string name="hint_crop">Check the outline. Drag corners or sides onto the card’s edges, then crop.</string>
+    <string name="action_crop_card">Crop</string>
+    <string name="action_whole_photo">Use the whole photo</string>
+    <string name="action_auto">AUTO</string>
+    <string name="action_auto_desc">Take the photo automatically when the card is held steady</string>
+    <string name="auto_on">Automatic capture on</string>
+    <string name="auto_off">Automatic capture off</string>
+    <string name="action_crop">Adjust corners</string>
+    <string name="action_skip_back">Skip back</string>
+    <string name="action_retake">Retake</string>
+    <string name="action_rotate">Rotate</string>
+    <string name="action_next_back">Back side</string>
+    <string name="action_done">Done</string>
+    <string name="camera_permission_needed">Cardex needs the camera to photograph cards. You can import a photo instead.</string>
+    <string name="action_allow_camera">Allow camera</string>
+    <string name="camera_unavailable">The camera could not be started. You can import a photo instead.</string>
+    <string name="capture_failed">Could not take the photo: %1$s</string>
+    <string name="import_failed">Could not open that photo.</string>
+    <string name="scan_failed">Could not save the scan: %1$s</string>
+    <string name="unnamed">Unnamed</string>
+
+    <!-- Add / edit page -->
+    <string name="title_new_card">New card</string>
+    <string name="title_edit_card">Edit card</string>
+    <string name="action_save">Save</string>
+    <string name="action_close">Close</string>
+    <string name="reading_card">Reading card…</string>
+    <string name="review_hint">Check the details read from the card and correct anything that is wrong.</string>
+    <string name="no_text_found">No text found on the card. Fill in the details by hand.</string>
+    <string name="ocr_failed">Text recognition failed: %1$s</string>
+    <string name="field_name">Name</string>
+    <string name="field_job_title">Job title</string>
+    <string name="field_company">Company</string>
+    <string name="field_phones">Phones (one per line)</string>
+    <string name="field_emails">Emails (one per line)</string>
+    <string name="field_websites">Websites (one per line)</string>
+    <string name="field_address">Address</string>
+    <string name="field_notes">Notes</string>
+    <string name="show_raw_text">Show recognised text</string>
+    <string name="hide_raw_text">Hide recognised text</string>
+    <string name="discard_title">Discard changes?</string>
+    <string name="discard_body">Your changes and the scanned images will be lost.</string>
+    <string name="discard_body_edit">Your changes will be lost.</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_keep_editing">Keep editing</string>
+    <string name="empty_card_warning">Add at least a name, company, phone or email.</string>
+
+    <!-- Detail page -->
+    <string name="side_front">Front</string>
+    <string name="side_back">Back</string>
+    <string name="action_back">Back</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_add_contact">Add to contacts</string>
+    <string name="action_more">More options</string>
+    <string name="action_share">Share as text</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="section_contact">Contact</string>
+    <string name="section_notes">Notes</string>
+    <string name="delete_title">Delete card?</string>
+    <string name="delete_body">%1$s and its images will be removed from this device.</string>
+    <string name="this_card">This card</string>
+    <string name="card_deleted">Card deleted</string>
+    <string name="no_app">No app can handle this</string>
+    <string name="share_chooser">Share card</string>
+    <string name="added_on">Added %1$s</string>
+</resources>

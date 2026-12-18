@@ -1,0 +1,21 @@
+#!/bin/sh
+# Cardex post-commit hook: automatically update README.md if commit message has a version
+
+if [ "$CARDEX_UPDATING_README" = "1" ]; then
+    exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+SCRIPT="$REPO_ROOT/.github/scripts/update_readme_version.py"
+
+if [ -f "$SCRIPT" ]; then
+    OUT=$(python3 "$SCRIPT" post-commit 2>/dev/null)
+    case "$OUT" in
+        UPDATED:*)
+            VERSION="${OUT#UPDATED:}"
+            git -C "$REPO_ROOT" add README.md
+            CARDEX_UPDATING_README=1 git -C "$REPO_ROOT" commit --amend --no-edit --no-verify -q
+            echo "[Cardex] Automatically updated README.md release badge to v$VERSION"
+            ;;
+    esac
+fi

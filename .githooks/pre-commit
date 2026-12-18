@@ -1,0 +1,20 @@
+#!/bin/sh
+# Cardex pre-commit hook: sync README.md with CHANGELOG.md if version was bumped
+
+if [ "$CARDEX_UPDATING_README" = "1" ]; then
+    exit 0
+fi
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+SCRIPT="$REPO_ROOT/.github/scripts/update_readme_version.py"
+
+if [ -f "$SCRIPT" ]; then
+    OUT=$(python3 "$SCRIPT" pre-commit 2>/dev/null)
+    case "$OUT" in
+        UPDATED:*)
+            VERSION="${OUT#UPDATED:}"
+            git -C "$REPO_ROOT" add README.md
+            echo "[Cardex] Staged README.md update for v$VERSION from CHANGELOG.md"
+            ;;
+    esac
+fi

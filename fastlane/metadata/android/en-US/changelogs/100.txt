@@ -1,0 +1,10 @@
+Added
+  - scan the front and back of visiting cards
+  - reads English and Bangla text and fills in name, title, company, phones, emails, websites and address
+  - reads cards in poor light, shadows and dark cards; turns sideways cards upright
+  - Bangla interface
+  - review and edit the details before saving
+  - search saved cards
+  - call, email, open website or map from a card
+  - add a card to contacts or share it as text
+  - optional encrypted two-way git sync with your own repository

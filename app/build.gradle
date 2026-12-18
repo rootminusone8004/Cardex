@@ -1,0 +1,216 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.ksp)
+}
+
+def computeVersionCode(String name) {
+    try {
+        def parts = name.tokenize('.')
+        int major = parts.size() > 0 ? parts[0].toInteger() : 0
+        int minor = parts.size() > 1 ? parts[1].toInteger() : 0
+        int patch = parts.size() > 2 ? parts[2].toInteger() : 0
+        return Math.max(1, major * 10000 + minor * 100 + patch)
+    } catch (Exception e) {
+        return 100
+    }
+}
+
+def resolveVersionName = { ->
+    if (project.hasProperty('versionName')) {
+        return project.property('versionName').toString()
+    }
+    try {
+        def gitTag = 'git describe --tags --exact-match'.execute().text.trim()
+        if (gitTag.startsWith('v')) {
+            return gitTag.substring(1)
+        }
+    } catch (Exception ignored) {}
+    try {
+        def commitMsg = 'git log -1 --pretty=%B'.execute().text.trim()
+        def msgMatch = commitMsg =~ /(?:^|\b)(?:v|version)[\s:-]*([0-9]+(?:\.[0-9]+)*)/
+        if (msgMatch.find()) {
+            return msgMatch.group(1)
+        }
+    } catch (Exception ignored) {}
+    def changelog = rootProject.file('CHANGELOG.md')
+    if (changelog.exists()) {
+        def match = changelog.text =~ /##\s*\[([0-9]+(?:\.[0-9]+)*)\]/
+        if (match.find()) {
+            return match.group(1)
+        }
+    }
+    return "0.1.0"
+}
+
+if (rootProject.file('.git').exists() && rootProject.file('.githooks').exists()) {
+    try {
+        'git config core.hooksPath .githooks'.execute([], rootProject.rootDir).waitFor()
+    } catch (Exception ignored) {}
+}
+
+def appVersionName = resolveVersionName()
+def appVersionCode = project.hasProperty('versionCode') ?
+    project.property('versionCode').toInteger() :
+    computeVersionCode(appVersionName)
+
+def keystorePropertiesFile = rootProject.file("keystore.properties")
+def keystoreProperties = new Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
+android {
+    namespace 'com.rootminusone8004.cardex'
+    compileSdk 35
+
+    dependenciesInfo {
+        // Disables dependency metadata when building APKs.
+        includeInApk = false
+        // Disables dependency metadata when building Android App Bundles.
+        includeInBundle = false
+    }
+
+    defaultConfig {
+        applicationId "com.rootminusone8004.cardex"
+        minSdk 24
+        targetSdk 35
+        versionCode appVersionCode
+        versionName appVersionName
+
+        resourceConfigurations += ['en', 'bn-rBD']
+
+        // Tesseract's native code: phones (ARM) only; debug builds add x86_64 for emulators.
+        ndk {
+            abiFilters 'arm64-v8a', 'armeabi-v7a'
+        }
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        release {
+            def ksFile = null
+            if (keystoreProperties.containsKey('storeFile') && file(keystoreProperties['storeFile']).exists()) {
+                ksFile = file(keystoreProperties['storeFile'])
+            } else if (file('release.jks').exists()) {
+                ksFile = file('release.jks')
+            } else if (file('cardex.jks').exists()) {
+                ksFile = file('cardex.jks')
+            }
+
+            def storePwd = keystoreProperties['storePassword'] ?: System.getenv("KEYSTORE_PASSWORD") ?: System.getenv("RELEASE_KEYSTORE_PASSWORD")
+            def keyAliasVal = keystoreProperties['keyAlias'] ?: System.getenv("KEY_ALIAS") ?: System.getenv("RELEASE_KEY_ALIAS")
+            def keyPwd = keystoreProperties['keyPassword'] ?: System.getenv("KEY_PASSWORD") ?: System.getenv("RELEASE_KEY_PASSWORD")
+
+            if (ksFile != null && ksFile.exists() && storePwd) {
+                storeFile ksFile
+                storePassword storePwd
+                keyAlias keyAliasVal ?: 'key0'
+                keyPassword keyPwd ?: storePwd
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+            ndk {
+                abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            }
+        }
+        release {
+            if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
+                signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
+            }
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    packaging {
+        // Compress native libraries in the APK: a much smaller download, unpacked on install.
+        jniLibs {
+            useLegacyPackaging true
+        }
+        resources {
+            excludes += [
+                '/META-INF/{AL2.0,LGPL2.1}',
+                '/META-INF/*.version'
+            ]
+        }
+    }
+
+    androidResources {
+        // Lists the app's languages for the per-app language setting on Android 13+.
+        generateLocaleConfig true
+        // The Bangla model ships compressed-free so it can be copied out quickly.
+        noCompress += ['traineddata']
+    }
+
+    buildFeatures {
+        viewBinding true
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+dependencies {
+    implementation libs.core.ktx
+    implementation libs.appcompat
+    implementation libs.material
+    implementation libs.activity.ktx
+    implementation libs.constraintlayout
+    implementation libs.recyclerview
+
+    // lifecycle
+    implementation libs.lifecycle.viewmodel.ktx
+    implementation libs.lifecycle.livedata.ktx
+    implementation libs.lifecycle.runtime.ktx
+
+    // coroutines
+    implementation libs.coroutines.core
+    implementation libs.coroutines.android
+    implementation libs.coroutines.play.services
+
+    // room
+    implementation libs.room.runtime
+    implementation libs.room.ktx
+    ksp libs.room.compiler
+
+    // card images
+    implementation libs.coil
+
+    // in-app camera for scanning cards
+    implementation libs.camera.camera2
+    implementation libs.camera.lifecycle
+    implementation libs.camera.view
+    implementation libs.exifinterface
+
+    // on-device text recognition: ML Kit for Latin script, Tesseract for Bangla
+    implementation libs.mlkit.text.recognition
+    implementation libs.jgit
+    implementation libs.work.runtime
+    implementation libs.tesseract
+
+    // Android's org.json is a stub in local unit tests.
+    testImplementation libs.org.json
+    testImplementation libs.junit
+    androidTestImplementation libs.ext.junit
+    androidTestImplementation libs.espresso.core
+}

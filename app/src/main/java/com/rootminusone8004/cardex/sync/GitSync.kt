@@ -1,0 +1,347 @@
+package com.rootminusone8004.cardex.sync
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.eclipse.jgit.api.Git
+import org.eclipse.jgit.api.ResetCommand
+import org.eclipse.jgit.api.errors.GitAPIException
+import org.eclipse.jgit.lib.PersonIdent
+import org.eclipse.jgit.lib.RefUpdate
+import org.eclipse.jgit.transport.CredentialsProvider
+import org.eclipse.jgit.transport.RefSpec
+import org.eclipse.jgit.transport.RemoteRefUpdate
+import org.json.JSONException
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.Base64
+
+/** The key that seals a repository's files, with what is needed to check it against the repository. */
+class SyncKey(val key: ByteArray, val salt: ByteArray, val iterations: Int)
+
+/** Where the key comes from: the passphrase when connecting, the stored key afterwards. */
+sealed class KeySource {
+    class Passphrase(val chars: CharArray) : KeySource()
+    class Stored(val key: SyncKey) : KeySource()
+}
+
+data class SyncRemote(val url: String, val branch: String, val credentials: CredentialsProvider?)
+
+class SyncOutcome(val received: Int, val sent: Int, val key: SyncKey)
+
+/**
+ * Two-way sync between this device's cards and a git repository.
+ *
+ * The repository holds `cardex.json` (how the key is derived, and a value to check it),
+ * `cards/<uid>.cdx` with one encrypted card or deletion each, and `images/<fingerprint>.cdx`
+ * with the encrypted photos. A sync fetches the branch, makes the local copy match it exactly,
+ * and compares every card: whichever side changed it last wins, deletions included. Newer
+ * cards from the repository are written to the device, newer ones from the device are written
+ * to the repository, which is committed and pushed. If someone pushed in between, it starts
+ * over. The local copy of the repository is only a cache and can be rebuilt at any time.
+ */
+class GitSync(
+    private val dir: File,
+    private val remote: SyncRemote,
+    private val store: LocalStore,
+    private val newRepoIterations: Int = SyncCrypto.DEFAULT_ITERATIONS,
+) {
+
+    suspend fun sync(source: KeySource): SyncOutcome = withContext(Dispatchers.IO) {
+        try {
+            repeat(ATTEMPTS) {
+                val result = attempt(source)
+                if (result != null) return@withContext result
+            }
+            throw SyncException(SyncException.Reason.BUSY)
+        } catch (e: SyncException) {
+            throw e
+        } catch (e: Exception) {
+            throw classify(e)
+        }
+    }
+
+    /** One fetch, merge, commit and push; null if the push lost a race and should be retried. */
+    private suspend fun attempt(source: KeySource): SyncOutcome? {
+        var git = open()
+        try {
+            git.fetch()
+                .setRemote(ORIGIN)
+                .setRefSpecs(RefSpec("+refs/heads/*:refs/remotes/$ORIGIN/*"))
+                .setCredentialsProvider(remote.credentials)
+                .setTimeout(TIMEOUT)
+                .call()
+            val tracking = git.repository.exactRef("refs/remotes/$ORIGIN/${remote.branch}")
+            if (tracking == null) {
+                // Empty branch: start from nothing, even if an earlier push never got through.
+                if (git.repository.resolve("HEAD") != null) {
+                    git.close()
+                    dir.deleteRecursively()
+                    git = open()
+                }
+            } else {
+                val update = git.repository.updateRef("refs/heads/${remote.branch}")
+                update.setNewObjectId(tracking.objectId)
+                update.forceUpdate().also { check(it != RefUpdate.Result.LOCK_FAILURE) { "Could not update the branch" } }
+                git.reset().setMode(ResetCommand.ResetType.HARD).setRef(tracking.objectId.name).call()
+                git.clean().setForce(true).setCleanDirectories(true).call()
+            }
+
+            val key = resolveKey(source)
+            val (received, sent) = merge(key.key)
+
+            git.add().addFilepattern(".").call()
+            git.add().setUpdate(true).addFilepattern(".").call()
+            val status = git.status().call()
+            if (!status.hasUncommittedChanges()) return SyncOutcome(received, sent, key)
+
+            val who = PersonIdent("Cardex", "cardex@localhost")
+            git.commit()
+                .setMessage(if (tracking == null) "Start Cardex card store" else "Sync $sent card change(s)")
+                .setAuthor(who)
+                .setCommitter(who)
+                .call()
+            val results = git.push()
+                .setRemote(ORIGIN)
+                .setRefSpecs(RefSpec("refs/heads/${remote.branch}:refs/heads/${remote.branch}"))
+                .setCredentialsProvider(remote.credentials)
+                .setTimeout(TIMEOUT)
+                .call()
+            for (result in results) {
+                for (update in result.remoteUpdates) {
+                    when (update.status) {
+                        RemoteRefUpdate.Status.OK, RemoteRefUpdate.Status.UP_TO_DATE -> Unit
+                        RemoteRefUpdate.Status.REJECTED_NONFASTFORWARD,
+                        RemoteRefUpdate.Status.REJECTED_REMOTE_CHANGED -> return null
+                        else -> throw SyncException(
+                            SyncException.Reason.OTHER, update.message ?: update.status.name,
+                        )
+                    }
+                }
+            }
+            return SyncOutcome(received, sent, key)
+        } finally {
+            git.close()
+        }
+    }
+
+    /** The local copy of the repository, made afresh if missing or set up for another remote. */
+    private fun open(): Git {
+        if (File(dir, ".git").isDirectory) {
+            val git = Git.open(dir)
+            val config = git.repository.config
+            if (config.getString("remote", ORIGIN, "url") == remote.url &&
+                config.getString("cardex", null, "branch") == remote.branch
+            ) {
+                return git
+            }
+            git.close()
+        }
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val git = Git.init().setDirectory(dir).setInitialBranch(remote.branch).call()
+        git.repository.config.apply {
+            setString("remote", ORIGIN, "url", remote.url)
+            setString("remote", ORIGIN, "fetch", "+refs/heads/*:refs/remotes/$ORIGIN/*")
+            setString("cardex", null, "branch", remote.branch)
+            // Housekeeping is not needed for a small cache, and needs Java parts Android lacks.
+            setInt("gc", null, "auto", 0)
+            setInt("gc", null, "autopacklimit", 0)
+            setBoolean("core", null, "filemode", false)
+            save()
+        }
+        return git
+    }
+
+    // region Key
+
+    private fun resolveKey(source: KeySource): SyncKey {
+        val metaFile = File(dir, META)
+        val b64 = Base64.getEncoder()
+        if (!metaFile.exists()) {
+            // A new store, or one that was emptied: set it up with this key.
+            val key = when (source) {
+                is KeySource.Stored -> source.key
+                is KeySource.Passphrase -> {
+                    val salt = SyncCrypto.newSalt()
+                    SyncKey(SyncCrypto.deriveKey(source.chars, salt, newRepoIterations), salt, newRepoIterations)
+                }
+            }
+            val meta = JSONObject()
+                .put("app", "Cardex")
+                .put("format", FORMAT)
+                .put("kdf", SyncCrypto.KDF)
+                .put("iterations", key.iterations)
+                .put("salt", b64.encodeToString(key.salt))
+                .put("check", b64.encodeToString(SyncCrypto.encrypt(key.key, CHECK, META)))
+            metaFile.writeText(meta.toString(2) + "\n")
+            val readme = File(dir, "README.md")
+            if (!readme.exists()) readme.writeText(README)
+            return key
+        }
+
+        val meta = try {
+            JSONObject(metaFile.readText())
+        } catch (e: JSONException) {
+            throw SyncException(SyncException.Reason.UNSUPPORTED)
+        }
+        if (meta.optInt("format") != FORMAT || meta.optString("kdf") != SyncCrypto.KDF) {
+            throw SyncException(SyncException.Reason.UNSUPPORTED)
+        }
+        val b64d = Base64.getDecoder()
+        val salt = b64d.decode(meta.getString("salt"))
+        val iterations = meta.getInt("iterations")
+        val check = b64d.decode(meta.getString("check"))
+        return when (source) {
+            is KeySource.Stored -> {
+                val key = source.key
+                if (!key.salt.contentEquals(salt) || !opens(key.key, check)) {
+                    throw SyncException(SyncException.Reason.PASSPHRASE_CHANGED)
+                }
+                key
+            }
+            is KeySource.Passphrase -> {
+                val key = SyncCrypto.deriveKey(source.chars, salt, iterations)
+                if (!opens(key, check)) throw SyncException(SyncException.Reason.WRONG_PASSPHRASE)
+                SyncKey(key, salt, iterations)
+            }
+        }
+    }
+
+    private fun opens(key: ByteArray, check: ByteArray) =
+        SyncCrypto.decrypt(key, check, META)?.contentEquals(CHECK) == true
+
+    // endregion
+
+    // region Merge
+
+    /** Brings device and repository in step; returns how many cards were received and sent. */
+    private suspend fun merge(key: ByteArray): Pair<Int, Int> {
+        val cardsDir = File(dir, CARDS).apply { mkdirs() }
+        val imagesDir = File(dir, IMAGES).apply { mkdirs() }
+
+        val remote = HashMap<String, Record>()
+        cardsDir.listFiles { f -> f.name.endsWith(EXT) }?.forEach { file ->
+            val path = "$CARDS/${file.name}"
+            val plain = SyncCrypto.decrypt(key, file.readBytes(), path)
+                ?: throw SyncException(SyncException.Reason.CORRUPT, path)
+            val record = try {
+                Record.parse(String(plain))
+            } catch (e: JSONException) {
+                throw SyncException(SyncException.Reason.CORRUPT, path)
+            }
+            if (file.name == "${record.uid}$EXT") remote[record.uid] = record
+        }
+        val local = store.cards().associateBy { it.card.uid }
+        val deletions = store.deletions()
+
+        var received = 0
+        var sent = 0
+        val final = HashMap<String, Record>(remote)
+
+        fun write(record: Record) {
+            val path = "$CARDS/${record.uid}$EXT"
+            File(dir, path).writeBytes(SyncCrypto.encrypt(key, record.toJson().toByteArray(), path))
+            final[record.uid] = record
+            sent++
+        }
+
+        fun sealImage(file: File?): String? {
+            val bytes = file?.takeIf { it.isFile }?.readBytes() ?: return null
+            val name = SyncCrypto.fingerprint(key, bytes)
+            val path = "$IMAGES/$name$EXT"
+            val target = File(dir, path)
+            if (!target.exists()) target.writeBytes(SyncCrypto.encrypt(key, bytes, path))
+            return name
+        }
+
+        fun openImage(name: String?): ByteArray? {
+            if (name == null) return null
+            val path = "$IMAGES/$name$EXT"
+            val file = File(dir, path).takeIf { it.isFile } ?: return null
+            return SyncCrypto.decrypt(key, file.readBytes(), path)
+        }
+
+        fun send(card: LocalCard) = write(Record.Card(card.card, sealImage(card.front), sealImage(card.back)))
+
+        for (uid in local.keys + deletions.keys + remote.keys) {
+            val mine = local[uid]
+            val deletedAt = deletions[uid]
+            when (val theirs = remote[uid]) {
+                null -> when {
+                    mine != null -> send(mine)
+                    deletedAt != null -> write(Record.Deleted(uid, deletedAt))
+                }
+                is Record.Card -> when {
+                    mine != null && mine.card.updatedAt > theirs.card.updatedAt -> send(mine)
+                    mine != null && mine.card.updatedAt == theirs.card.updatedAt -> Unit
+                    mine == null && deletedAt != null && deletedAt >= theirs.card.updatedAt ->
+                        write(Record.Deleted(uid, deletedAt))
+                    else -> {
+                        store.put(theirs.card, openImage(theirs.front), openImage(theirs.back))
+                        received++
+                    }
+                }
+                is Record.Deleted -> when {
+                    // Edited here after it was deleted elsewhere: keep it.
+                    mine != null && mine.card.updatedAt > theirs.deletedAt -> send(mine)
+                    mine != null -> {
+                        store.remove(uid, theirs.deletedAt)
+                        received++
+                    }
+                }
+            }
+        }
+
+        // Photos no card refers to any more.
+        val used = final.values.filterIsInstance<Record.Card>().flatMap { listOfNotNull(it.front, it.back) }.toSet()
+        imagesDir.listFiles { f -> f.name.endsWith(EXT) }?.forEach { file ->
+            if (file.name.removeSuffix(EXT) !in used) file.delete()
+        }
+        return received to sent
+    }
+
+    // endregion
+
+    private fun classify(e: Exception): SyncException {
+        val chain = generateSequence<Throwable>(e) { it.cause }.toList()
+        val text = chain.joinToString(" ") { it.message.orEmpty() }.lowercase()
+        val reason = when {
+            chain.any {
+                it is UnknownHostException || it is ConnectException ||
+                    it is SocketTimeoutException || it is NoRouteToHostException
+            } -> SyncException.Reason.NETWORK
+            "not authorized" in text || "authentication" in text || "401" in text || "403" in text ->
+                SyncException.Reason.AUTH
+            "not found" in text || "404" in text || "does not appear to be a git repository" in text ->
+                SyncException.Reason.NOT_FOUND
+            e is GitAPIException || e is IOException -> SyncException.Reason.OTHER
+            else -> SyncException.Reason.OTHER
+        }
+        return SyncException(reason, chain.lastOrNull { !it.message.isNullOrBlank() }?.message, e)
+    }
+
+    private companion object {
+        const val ORIGIN = "origin"
+        const val META = "cardex.json"
+        const val CARDS = "cards"
+        const val IMAGES = "images"
+        const val EXT = ".cdx"
+        const val FORMAT = 1
+        const val ATTEMPTS = 3
+        const val TIMEOUT = 30
+        val CHECK = "cardex".toByteArray()
+        val README = """
+            |# Cardex cards
+            |
+            |This repository stores visiting cards synced by the Cardex app.
+            |Everything under `cards/` and `images/` is encrypted with AES-256-GCM using a key derived
+            |from a passphrase (see `cardex.json`), so it cannot be read here.
+            |Do not edit these files by hand.
+            |""".trimMargin()
+    }
+}

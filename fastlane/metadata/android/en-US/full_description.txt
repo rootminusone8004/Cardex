@@ -1,0 +1,29 @@
+Cardex turns the visiting cards you collect into a searchable contact list on your phone.
+
+<b>Scan both sides</b>
+Point Cardex's camera at a card: it finds the card's edges, takes the photo as soon as you hold still, and straightens the card even when it is photographed at a slant. Before anything is cropped, you see the outline it found and can drag corners or whole sides onto the card. Capture the front, then the back, and check each side before moving on. You can retake or rotate a side, or import photos of cards you took earlier.
+
+<b>Reads the details for you</b>
+Text recognition runs on your device and fills in the name, job title, company, phone numbers, emails, websites and address. It reads English and Bangla, copes with shadows, dim light and dark cards, and turns sideways cards the right way up. You check the result and correct anything before saving.
+
+<b>Find anyone quickly</b>
+Search by name, company, phone, email or any word printed on the card.
+
+<b>Act on a card</b>
+<ul>
+<li>Call, email, open the website or find the address on a map with one tap</li>
+<li>Add the card to your phone's contacts</li>
+<li>Share the details as text</li>
+<li>Edit the details or add your own notes at any time</li>
+</ul>
+
+<b>English and Bangla</b>
+The whole app is available in English and Bangla.
+
+<b>Private</b>
+Cards and their images are stored on your device. No account is needed.
+
+<b>Git sync (optional)</b>
+Keep your cards in your own git repository (GitHub, GitLab, Gitea and others) and in step across your devices. Everything is encrypted on your device with your passphrase before it is uploaded.
+
+Cardex uses Google Play services for text recognition.

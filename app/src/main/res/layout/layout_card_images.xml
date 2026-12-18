@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Scanned card sides with a Front/Back toggle; included by the detail and edit pages. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/layoutImages"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <com.google.android.material.imageview.ShapeableImageView
+        android:id="@+id/ivCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:adjustViewBounds="true"
+        android:background="@color/customSurfaceDarker"
+        android:contentDescription="@string/side_front"
+        android:maxHeight="260dp"
+        android:minHeight="120dp"
+        android:scaleType="fitCenter"
+        app:shapeAppearance="@style/ShapeAppearance.Cardex.Image" />
+
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/toggleSide"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        app:checkedButton="@+id/btnFront"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFront"
+            style="@style/Widget.Cardex.SideButton"
+            android:text="@string/side_front" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBack"
+            style="@style/Widget.Cardex.SideButton"
+            android:text="@string/side_back" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+</LinearLayout>
