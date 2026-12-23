@@ -19,6 +19,9 @@
 # JGit (git sync): message bundles are found by class name and filled in by reflection, and
 # config values are matched to enum names. Unused code may go; nothing is renamed or rewritten.
 -keep,allowshrinking class org.eclipse.jgit.** { *; }
+# Message bundles (JGitText and the like) are created through their no-argument constructor by
+# reflection only, so shrinking would remove it: keep them whole.
+-keep class * extends org.eclipse.jgit.nls.TranslationBundle { *; }
 # Parts of JGit that are never used here and rely on Java APIs Android lacks.
 -dontwarn java.lang.management.**
 -dontwarn javax.management.**

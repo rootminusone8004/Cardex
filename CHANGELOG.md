@@ -2,7 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
-## [0.1.0] - 18-12-2026
+## [1.0.1] - 23-12-2026
+
+### Fixed
+- git sync no longer crashes the app in release builds: the code shrinker removed parts of the git library that it creates by reflection
+
+## [1.0.0] - 18-12-2026
 
 ### Added
 - in-app camera to scan the front and back of a visiting card, with the torch, tap to focus and a guide frame for wide or upright cards

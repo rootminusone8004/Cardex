@@ -1,6 +1,6 @@
 # 📇 Cardex
 
-![release: 1.0.0](https://img.shields.io/badge/release-1.0.0-blue.svg)
+![release: 1.0.1](https://img.shields.io/badge/release-1.0.1-blue.svg)
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Cardex" width="50">
 
