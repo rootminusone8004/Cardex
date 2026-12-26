@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.1.0] - 26-12-2026
+
+### Added
+- separate **Pull** and **Push** buttons for git sync, in place of Sync now: pull only changes this phone, push only changes the repository
+- cards deleted on this phone are deleted from the repository only on a manual push, after you check the list of cards and unlock with the phone's screen lock (fingerprint, face, PIN, pattern or password)
+- pull brings back cards deleted on this phone that were not pushed, so a card deleted by mistake can be recovered
+- the sync page shows how many deletions are waiting to be pushed
+
+### Changed
+- automatic sync no longer sends deletions; it still pulls changes and pushes new and edited cards
+
+### Fixed
+- pop-up messages at the bottom of the screen showed dark text on a dark background
+
 ## [1.0.1] - 23-12-2026
 
 ### Fixed

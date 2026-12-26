@@ -2,7 +2,6 @@ package com.rootminusone8004.cardex.sync
 
 import com.rootminusone8004.cardex.data.BusinessCard
 import com.rootminusone8004.cardex.data.CardDao
-import com.rootminusone8004.cardex.data.DeletedCard
 import java.io.File
 import java.util.UUID
 
@@ -49,14 +48,16 @@ class RoomSyncStore(private val dao: CardDao, private val imageDir: File) : Loca
         dao.unmarkDeleted(card.uid)
     }
 
-    override suspend fun remove(uid: String, deletedAt: Long) {
+    override suspend fun remove(uid: String) {
         dao.getByUid(uid)?.let { card ->
             dao.delete(card)
             deleteImage(card.frontImagePath)
             deleteImage(card.backImagePath)
         }
-        dao.markDeleted(DeletedCard(uid, deletedAt))
+        dao.unmarkDeleted(uid)
     }
+
+    override suspend fun forget(uid: String) = dao.unmarkDeleted(uid)
 
     /** Keeps [current] if it already holds [bytes]; otherwise writes a new file and drops the old. */
     private fun image(current: String?, bytes: ByteArray?): String? {

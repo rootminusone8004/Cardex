@@ -44,9 +44,12 @@ class GitSyncTest {
             cards[card.uid] = LocalCard(card, front?.let { image(it) }, back?.let { image(it) })
             deleted.remove(card.uid)
         }
-        override suspend fun remove(uid: String, deletedAt: Long) {
+        override suspend fun remove(uid: String) {
             cards.remove(uid)
-            deleted[uid] = deletedAt
+            deleted.remove(uid)
+        }
+        override suspend fun forget(uid: String) {
+            deleted.remove(uid)
         }
     }
 
@@ -72,6 +75,14 @@ class GitSyncTest {
         GitSync(File(device.root, "repo"), SyncRemote(url, branch, null), device, newRepoIterations = 1000)
 
     private fun pass(p: String = "correct horse") = KeySource.Passphrase(p.toCharArray())
+
+    /** Pull, then push everything but deletions: what connecting and automatic sync do. */
+    private suspend fun GitSync.sync(source: KeySource) = run(source, SyncMode.BOTH_KEEP_DELETIONS)
+
+    private suspend fun GitSync.pull(source: KeySource) = run(source, SyncMode.PULL)
+
+    private suspend fun GitSync.push(source: KeySource, allow: Boolean = true, asked: MutableList<String>? = null) =
+        run(source, SyncMode.push { names -> asked?.addAll(names); allow })
 
     private fun card(uid: String, name: String, t: Long) = SyncCard(uid = uid, name = name, createdAt = t, updatedAt = t)
 
@@ -110,13 +121,14 @@ class GitSyncTest {
         b.edit("u1") { it.copy(name = "New", updatedAt = 300) }
         engine(b).sync(KeySource.Stored(key))
         a.delete("u2", at = 400)
-        engine(a).sync(KeySource.Stored(key))
+        engine(a).push(KeySource.Stored(key))
 
         engine(a).sync(KeySource.Stored(key))
         engine(b).sync(KeySource.Stored(key))
         assertEquals("New", a.cards.getValue("u1").card.name)
         assertFalse("u2" in b.cards)
-        assertEquals(400L, b.deleted["u2"])
+        assertTrue(a.deleted.isEmpty()) // pushed, so no longer kept
+        assertTrue(b.deleted.isEmpty())
     }
 
     @Test
@@ -128,7 +140,7 @@ class GitSyncTest {
         engine(b).sync(pass())
 
         a.delete("u1", at = 200)
-        engine(a).sync(KeySource.Stored(key))
+        engine(a).push(KeySource.Stored(key))
         b.edit("u1") { it.copy(notes = "met at the fair", updatedAt = 300) } // b hasn't synced the deletion
         engine(b).sync(KeySource.Stored(key))
         engine(a).sync(KeySource.Stored(key))
@@ -201,5 +213,96 @@ class GitSyncTest {
         assertNull(SyncCrypto.decrypt(key, sealed, "cards/b.cdx")) // moved to another name
         sealed[sealed.size - 1] = (sealed.last() + 1).toByte()
         assertNull(SyncCrypto.decrypt(key, sealed, "cards/a.cdx")) // altered
+    }
+
+    @Test
+    fun automaticSyncNeverSendsDeletions() = runBlocking {
+        val a = device("a")
+        val b = device("b")
+        a.add(card("u1", "Rahim Uddin", 100))
+        val key = engine(a).sync(pass()).key
+        engine(b).sync(pass())
+
+        a.delete("u1", at = 200)
+        val out = engine(a).sync(KeySource.Stored(key))
+        assertEquals(0, out.sent)
+        assertEquals(1, out.pending)
+        assertFalse("u1" in a.cards) // not brought back either
+        assertEquals(200L, a.deleted["u1"])
+
+        engine(b).sync(KeySource.Stored(key))
+        assertTrue("u1" in b.cards)
+    }
+
+    @Test
+    fun pullBringsBackACardDeletedByMistake() = runBlocking {
+        val a = device("a")
+        val photo = ByteArray(300) { it.toByte() }
+        a.add(card("u1", "Rahim Uddin", 100), front = photo)
+        val key = engine(a).sync(pass()).key
+
+        a.delete("u1", at = 200)
+        val out = engine(a).pull(KeySource.Stored(key))
+        assertEquals(1, out.received)
+        assertEquals(0, out.pending)
+        assertEquals("Rahim Uddin", a.cards.getValue("u1").card.name)
+        assertArrayEquals(photo, a.cards.getValue("u1").front!!.readBytes())
+        assertTrue(a.deleted.isEmpty())
+    }
+
+    @Test
+    fun pushAsksBeforeDeletingAndRefusalSendsNothing() = runBlocking {
+        val a = device("a")
+        val b = device("b")
+        a.add(card("u1", "Rahim Uddin", 100))
+        a.add(card("u2", "Jane Doe", 100))
+        val key = engine(a).sync(pass()).key
+        engine(b).sync(pass())
+
+        a.delete("u1", at = 200)
+        a.edit("u2") { it.copy(notes = "edited", updatedAt = 300) }
+        val asked = ArrayList<String>()
+        try {
+            engine(a).push(KeySource.Stored(key), allow = false, asked = asked)
+            fail("expected the push to be cancelled")
+        } catch (e: SyncException) {
+            assertEquals(SyncException.Reason.CANCELLED, e.reason)
+        }
+        assertEquals(listOf("Rahim Uddin"), asked)
+        engine(b).pull(KeySource.Stored(key))
+        assertTrue("u1" in b.cards)
+        assertEquals("", b.cards.getValue("u2").card.notes) // the edit was held back too
+
+        asked.clear()
+        val out = engine(a).push(KeySource.Stored(key), asked = asked)
+        assertEquals(listOf("Rahim Uddin"), asked)
+        assertEquals(2, out.sent)
+        assertTrue(a.deleted.isEmpty())
+        engine(b).pull(KeySource.Stored(key))
+        assertFalse("u1" in b.cards)
+        assertEquals("edited", b.cards.getValue("u2").card.notes)
+    }
+
+    @Test
+    fun pullChangesOnlyTheDeviceAndPushOnlyTheRepository() = runBlocking {
+        val a = device("a")
+        val b = device("b")
+        a.add(card("u1", "Old", 100))
+        val key = engine(a).sync(pass()).key
+        engine(b).sync(pass())
+
+        b.add(card("u2", "Only on b", 150))
+        engine(b).pull(KeySource.Stored(key)) // sends nothing
+        engine(a).pull(KeySource.Stored(key))
+        assertFalse("u2" in a.cards)
+
+        a.edit("u1") { it.copy(name = "New", updatedAt = 200) }
+        engine(a).push(KeySource.Stored(key))
+        b.edit("u1") { it.copy(name = "Newer on b", updatedAt = 300) }
+        engine(b).push(KeySource.Stored(key)) // b's newer edit replaces a's in the repository
+        assertEquals("New", a.cards.getValue("u1").card.name) // a untouched until it pulls
+        engine(a).pull(KeySource.Stored(key))
+        assertEquals("Newer on b", a.cards.getValue("u1").card.name)
+        assertEquals("Only on b", a.cards.getValue("u2").card.name)
     }
 }

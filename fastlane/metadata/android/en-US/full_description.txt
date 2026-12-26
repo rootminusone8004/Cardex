@@ -24,6 +24,6 @@ The whole app is available in English and Bangla.
 Cards and their images are stored on your device. No account is needed.
 
 <b>Git sync (optional)</b>
-Keep your cards in your own git repository (GitHub, GitLab, Gitea and others) and in step across your devices. Everything is encrypted on your device with your passphrase before it is uploaded.
+Keep your cards in your own git repository (GitHub, GitLab, Gitea and others) and in step across your devices. Everything is encrypted on your device with your passphrase before it is uploaded. Pull and push separately; deleting cards from the repository needs your screen lock.
 
 Cardex uses Google Play services for text recognition.

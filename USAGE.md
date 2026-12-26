@@ -73,13 +73,16 @@ Cardex can keep your cards in a git repository you own and keep several devices 
    - **Branch**: `main` unless you want another.
    - **User name** on the git host, and the **access token**.
    - **Passphrase**, twice. Use the same passphrase on every device. It cannot be recovered: without it the cards in the repository cannot be read.
-4. Tap **Connect and sync**. Cards already on the device are uploaded, and cards already in the repository are downloaded.
+4. Tap **Connect and sync**. Cards already on the device are uploaded, and cards already in the repository are downloaded. Cards deleted on this device are not removed from the repository: push them yourself (see below).
 
 How it works:
   - Every card and photo is encrypted on the device with AES-256-GCM before it is uploaded, using a key derived from your passphrase. The repository only holds unreadable `.cdx` files, plus `cardex.json` (the settings to derive the key) and a README. The number of cards and when they change can still be seen.
   - The passphrase is not stored. The derived key and the token are kept on the device, sealed with a key in the Android Keystore, and are left out of backups.
-  - With **Sync automatically** on, Cardex syncs shortly after you add, edit or delete a card and when the app opens, whenever there is a connection. **Sync now** syncs straight away.
-  - If a card was changed on two devices, the later change wins. A deletion is synced too, unless the card was edited on another device after it was deleted.
+  - **Pull** brings the repository's cards to this phone: new and edited cards, and cards deleted on other devices. It never changes the repository. It also brings back cards you deleted on this phone that were not pushed yet, so use it to recover a card deleted by mistake.
+  - **Push** sends this phone's new and edited cards to the repository. It never changes the cards on this phone.
+  - **Deleting from the repository.** If you deleted cards on this phone, Push lists them and asks you to confirm, then to unlock with the phone's screen lock (fingerprint, face, PIN, pattern or password). If you cancel, nothing at all is sent. On a phone without a screen lock, only the confirmation is asked. Until you push them, the sync page shows how many deletions are waiting.
+  - With **Sync automatically** on, Cardex pulls and pushes shortly after you add, edit or delete a card and when the app opens, whenever there is a connection. It never sends deletions: those always need a manual Push.
+  - If a card was changed on two devices, the later change wins. A deletion that was pushed reaches other devices when they pull, unless the card was edited there after it was deleted.
   - **Disconnect** stops syncing and removes the token and key from the device. The cards stay on the device and in the repository.
   - Don't edit the repository's files by hand.
 

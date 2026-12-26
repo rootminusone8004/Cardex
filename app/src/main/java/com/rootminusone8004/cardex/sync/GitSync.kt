@@ -1,5 +1,6 @@
 package com.rootminusone8004.cardex.sync
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.eclipse.jgit.api.Git
@@ -31,18 +32,48 @@ sealed class KeySource {
 
 data class SyncRemote(val url: String, val branch: String, val credentials: CredentialsProvider?)
 
-class SyncOutcome(val received: Int, val sent: Int, val key: SyncKey)
+/**
+ * What a run does. A pull only changes this device; a push only changes the repository.
+ *
+ * [restoreDeleted]: a pull also brings back cards deleted on this device that the repository
+ * still holds, which undoes deletions that were never pushed.
+ * [confirmDeletions]: a push sends cards deleted on this device as deletions only if this
+ * says yes, given the names of the cards that would go; without it they stay unsent.
+ */
+class SyncMode(
+    val pull: Boolean,
+    val push: Boolean,
+    val restoreDeleted: Boolean = false,
+    val confirmDeletions: (suspend (names: List<String>) -> Boolean)? = null,
+) {
+    companion object {
+        /** Repository to device, restoring cards deleted here that were not pushed. */
+        val PULL = SyncMode(pull = true, push = false, restoreDeleted = true)
+
+        /** Both ways, but deletions made on this device are kept back. */
+        val BOTH_KEEP_DELETIONS = SyncMode(pull = true, push = true)
+
+        /** Device to repository; deletions go only if [confirm] allows them. */
+        fun push(confirm: suspend (names: List<String>) -> Boolean) =
+            SyncMode(pull = false, push = true, confirmDeletions = confirm)
+    }
+}
+
+/** [pending]: cards deleted on this device whose deletion has not reached the repository. */
+class SyncOutcome(val received: Int, val sent: Int, val pending: Int, val key: SyncKey)
 
 /**
- * Two-way sync between this device's cards and a git repository.
+ * Sync between this device's cards and a git repository.
  *
  * The repository holds `cardex.json` (how the key is derived, and a value to check it),
  * `cards/<uid>.cdx` with one encrypted card or deletion each, and `images/<fingerprint>.cdx`
- * with the encrypted photos. A sync fetches the branch, makes the local copy match it exactly,
- * and compares every card: whichever side changed it last wins, deletions included. Newer
- * cards from the repository are written to the device, newer ones from the device are written
- * to the repository, which is committed and pushed. If someone pushed in between, it starts
- * over. The local copy of the repository is only a cache and can be rebuilt at any time.
+ * with the encrypted photos. A run fetches the branch, makes the local copy match it exactly,
+ * and compares every card: whichever side changed it last wins. A pull applies the
+ * repository's winners to the device; a push writes the device's winners to the repository,
+ * commits and pushes, starting over if someone pushed in between. Deletions made on this
+ * device are only pushed when [SyncMode.confirmDeletions] allows it, so a card deleted by
+ * mistake stays in the repository and a pull brings it back. The local copy of the
+ * repository is only a cache and can be rebuilt at any time.
  */
 class GitSync(
     private val dir: File,
@@ -51,22 +82,28 @@ class GitSync(
     private val newRepoIterations: Int = SyncCrypto.DEFAULT_ITERATIONS,
 ) {
 
-    suspend fun sync(source: KeySource): SyncOutcome = withContext(Dispatchers.IO) {
+    /** Deletions the user already allowed, so a retry does not ask again. */
+    private val approved = HashSet<String>()
+
+    suspend fun run(source: KeySource, mode: SyncMode): SyncOutcome = withContext(Dispatchers.IO) {
+        approved.clear()
         try {
             repeat(ATTEMPTS) {
-                val result = attempt(source)
+                val result = attempt(source, mode)
                 if (result != null) return@withContext result
             }
             throw SyncException(SyncException.Reason.BUSY)
         } catch (e: SyncException) {
+            throw e
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             throw classify(e)
         }
     }
 
-    /** One fetch, merge, commit and push; null if the push lost a race and should be retried. */
-    private suspend fun attempt(source: KeySource): SyncOutcome? {
+    /** One fetch and merge, with commit and push if pushing; null if the push lost a race. */
+    private suspend fun attempt(source: KeySource, mode: SyncMode): SyncOutcome? {
         var git = open()
         try {
             git.fetch()
@@ -92,38 +129,41 @@ class GitSync(
             }
 
             val key = resolveKey(source)
-            val (received, sent) = merge(key.key)
+            val merged = merge(key.key, mode)
+            if (!mode.push) return SyncOutcome(merged.received, 0, merged.pending, key)
 
             git.add().addFilepattern(".").call()
             git.add().setUpdate(true).addFilepattern(".").call()
             val status = git.status().call()
-            if (!status.hasUncommittedChanges()) return SyncOutcome(received, sent, key)
-
-            val who = PersonIdent("Cardex", "cardex@localhost")
-            git.commit()
-                .setMessage(if (tracking == null) "Start Cardex card store" else "Sync $sent card change(s)")
-                .setAuthor(who)
-                .setCommitter(who)
-                .call()
-            val results = git.push()
-                .setRemote(ORIGIN)
-                .setRefSpecs(RefSpec("refs/heads/${remote.branch}:refs/heads/${remote.branch}"))
-                .setCredentialsProvider(remote.credentials)
-                .setTimeout(TIMEOUT)
-                .call()
-            for (result in results) {
-                for (update in result.remoteUpdates) {
-                    when (update.status) {
-                        RemoteRefUpdate.Status.OK, RemoteRefUpdate.Status.UP_TO_DATE -> Unit
-                        RemoteRefUpdate.Status.REJECTED_NONFASTFORWARD,
-                        RemoteRefUpdate.Status.REJECTED_REMOTE_CHANGED -> return null
-                        else -> throw SyncException(
-                            SyncException.Reason.OTHER, update.message ?: update.status.name,
-                        )
+            if (status.hasUncommittedChanges()) {
+                val who = PersonIdent("Cardex", "cardex@localhost")
+                git.commit()
+                    .setMessage(if (tracking == null) "Start Cardex card store" else "Push ${merged.sent} card change(s)")
+                    .setAuthor(who)
+                    .setCommitter(who)
+                    .call()
+                val results = git.push()
+                    .setRemote(ORIGIN)
+                    .setRefSpecs(RefSpec("refs/heads/${remote.branch}:refs/heads/${remote.branch}"))
+                    .setCredentialsProvider(remote.credentials)
+                    .setTimeout(TIMEOUT)
+                    .call()
+                for (result in results) {
+                    for (update in result.remoteUpdates) {
+                        when (update.status) {
+                            RemoteRefUpdate.Status.OK, RemoteRefUpdate.Status.UP_TO_DATE -> Unit
+                            RemoteRefUpdate.Status.REJECTED_NONFASTFORWARD,
+                            RemoteRefUpdate.Status.REJECTED_REMOTE_CHANGED -> return null
+                            else -> throw SyncException(
+                                SyncException.Reason.OTHER, update.message ?: update.status.name,
+                            )
+                        }
                     }
                 }
             }
-            return SyncOutcome(received, sent, key)
+            // The deletions are in the repository now; this device no longer needs to hold them.
+            merged.sentDeletions.forEach { store.forget(it) }
+            return SyncOutcome(merged.received, merged.sent, merged.pending, key)
         } finally {
             git.close()
         }
@@ -219,8 +259,10 @@ class GitSync(
 
     // region Merge
 
-    /** Brings device and repository in step; returns how many cards were received and sent. */
-    private suspend fun merge(key: ByteArray): Pair<Int, Int> {
+    private class Merged(val received: Int, val sent: Int, val pending: Int, val sentDeletions: List<String>)
+
+    /** Applies [mode] to device and repository files; nothing is committed here. */
+    private suspend fun merge(key: ByteArray, mode: SyncMode): Merged {
         val cardsDir = File(dir, CARDS).apply { mkdirs() }
         val imagesDir = File(dir, IMAGES).apply { mkdirs() }
 
@@ -239,8 +281,26 @@ class GitSync(
         val local = store.cards().associateBy { it.card.uid }
         val deletions = store.deletions()
 
+        // Cards deleted here that the repository still holds, unchanged since.
+        val unsent = deletions.filter { (uid, at) ->
+            uid !in local && (remote[uid] as? Record.Card)?.let { at >= it.card.updatedAt } == true
+        }
+        var sendDeletions = emptySet<String>()
+        val confirm = mode.confirmDeletions
+        if (mode.push && confirm != null && unsent.isNotEmpty()) {
+            val ask = unsent.keys - approved
+            if (ask.isNotEmpty()) {
+                val names = ask.map { (remote.getValue(it) as Record.Card).card.label() }.sorted()
+                if (!confirm(names)) throw SyncException(SyncException.Reason.CANCELLED)
+                approved += ask
+            }
+            sendDeletions = unsent.keys
+        }
+
         var received = 0
         var sent = 0
+        var pending = 0
+        val sentDeletions = ArrayList<String>()
         val final = HashMap<String, Record>(remote)
 
         fun write(record: Record) {
@@ -266,7 +326,15 @@ class GitSync(
             return SyncCrypto.decrypt(key, file.readBytes(), path)
         }
 
-        fun send(card: LocalCard) = write(Record.Card(card.card, sealImage(card.front), sealImage(card.back)))
+        fun send(card: LocalCard) {
+            if (mode.push) write(Record.Card(card.card, sealImage(card.front), sealImage(card.back)))
+        }
+
+        suspend fun take(card: Record.Card) {
+            if (!mode.pull) return
+            store.put(card.card, openImage(card.front), openImage(card.back))
+            received++
+        }
 
         for (uid in local.keys + deletions.keys + remote.keys) {
             val mine = local[uid]
@@ -274,35 +342,42 @@ class GitSync(
             when (val theirs = remote[uid]) {
                 null -> when {
                     mine != null -> send(mine)
-                    deletedAt != null -> write(Record.Deleted(uid, deletedAt))
+                    // The repository never had it: nothing to delete there.
+                    deletedAt != null -> store.forget(uid)
                 }
                 is Record.Card -> when {
                     mine != null && mine.card.updatedAt > theirs.card.updatedAt -> send(mine)
                     mine != null && mine.card.updatedAt == theirs.card.updatedAt -> Unit
-                    mine == null && deletedAt != null && deletedAt >= theirs.card.updatedAt ->
-                        write(Record.Deleted(uid, deletedAt))
-                    else -> {
-                        store.put(theirs.card, openImage(theirs.front), openImage(theirs.back))
-                        received++
+                    mine == null && uid in unsent -> when {
+                        uid in sendDeletions -> {
+                            write(Record.Deleted(uid, deletedAt!!))
+                            sentDeletions += uid
+                        }
+                        mode.pull && mode.restoreDeleted -> take(theirs)
+                        else -> pending++
                     }
+                    else -> take(theirs)
                 }
                 is Record.Deleted -> when {
                     // Edited here after it was deleted elsewhere: keep it.
                     mine != null && mine.card.updatedAt > theirs.deletedAt -> send(mine)
-                    mine != null -> {
-                        store.remove(uid, theirs.deletedAt)
+                    mine != null -> if (mode.pull) {
+                        store.remove(uid)
                         received++
                     }
+                    deletedAt != null -> store.forget(uid)
                 }
             }
         }
 
-        // Photos no card refers to any more.
-        val used = final.values.filterIsInstance<Record.Card>().flatMap { listOfNotNull(it.front, it.back) }.toSet()
-        imagesDir.listFiles { f -> f.name.endsWith(EXT) }?.forEach { file ->
-            if (file.name.removeSuffix(EXT) !in used) file.delete()
+        if (mode.push) {
+            // Photos no card refers to any more.
+            val used = final.values.filterIsInstance<Record.Card>().flatMap { listOfNotNull(it.front, it.back) }.toSet()
+            imagesDir.listFiles { f -> f.name.endsWith(EXT) }?.forEach { file ->
+                if (file.name.removeSuffix(EXT) !in used) file.delete()
+            }
         }
-        return received to sent
+        return Merged(received, sent, pending, sentDeletions)
     }
 
     // endregion

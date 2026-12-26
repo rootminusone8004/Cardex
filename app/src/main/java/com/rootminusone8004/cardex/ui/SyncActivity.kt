@@ -7,6 +7,10 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.format.DateUtils
 import androidx.activity.enableEdgeToEdge
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+import androidx.biometric.BiometricPrompt
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -19,9 +23,14 @@ import com.rootminusone8004.cardex.R
 import com.rootminusone8004.cardex.databinding.ActivitySyncBinding
 import com.rootminusone8004.cardex.sync.CardSync
 import com.rootminusone8004.cardex.sync.SyncException
+import com.rootminusone8004.cardex.sync.SyncOutcome
 import com.rootminusone8004.cardex.sync.SyncSettings
 import com.rootminusone8004.cardex.util.applySystemBarInsets
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 
 /** Connects Cardex to a git repository, and shows and controls syncing with it. */
 class SyncActivity : AppCompatActivity() {
@@ -29,8 +38,10 @@ class SyncActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySyncBinding
     private val settings by lazy { SyncSettings(this) }
     private var connecting = false
+    /** A pull or push started here is running. */
+    private var busy = false
+    /** Automatic sync is running in the background. */
     private var working = false
-    private var waiting = false
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> render() }
 
@@ -50,16 +61,16 @@ class SyncActivity : AppCompatActivity() {
         }
 
         binding.btnConnect.setOnClickListener { connect() }
-        binding.btnSyncNow.setOnClickListener { CardSync.syncNow(this) }
+        binding.btnPull.setOnClickListener { pull() }
+        binding.btnPush.setOnClickListener { push() }
         binding.btnDisconnect.setOnClickListener { confirmDisconnect() }
         binding.switchAuto.isChecked = settings.autoSync
         binding.switchAuto.setOnCheckedChangeListener { _, on ->
             settings.autoSync = on
             if (on) CardSync.scheduleAuto(this)
         }
-        WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(CardSync.WORK_NOW).observe(this) { infos ->
+        WorkManager.getInstance(this).getWorkInfosForUniqueWorkLiveData(CardSync.WORK_AUTO).observe(this) { infos ->
             working = infos.any { it.state == WorkInfo.State.RUNNING }
-            waiting = infos.any { it.state == WorkInfo.State.ENQUEUED }
             render()
         }
         render()
@@ -81,21 +92,25 @@ class SyncActivity : AppCompatActivity() {
         val connected = settings.connected
         binding.layoutSetup.isVisible = !connected
         binding.layoutConnected.isVisible = connected
-        binding.progress.visibility = if (connecting || working) android.view.View.VISIBLE else android.view.View.INVISIBLE
+        val running = busy || working
+        binding.progress.visibility = if (connecting || running) android.view.View.VISIBLE else android.view.View.INVISIBLE
         binding.btnConnect.isEnabled = !connecting
-        binding.btnSyncNow.isEnabled = !working && !waiting
-        binding.btnDisconnect.isEnabled = !working
+        binding.btnPull.isEnabled = !busy
+        binding.btnPush.isEnabled = !busy
+        binding.btnDisconnect.isEnabled = !running
         if (!connected) return
 
         binding.tvRepo.text = settings.url
         binding.tvBranch.text = getString(R.string.sync_branch_value, settings.branch)
         val error = settings.lastError
         binding.tvStatus.setTextColor(
-            ContextCompat.getColor(this, if (error != null && !working) R.color.status_red else R.color.textSecondary)
+            ContextCompat.getColor(this, if (error != null && !running) R.color.status_red else R.color.textSecondary)
         )
+        val pending = settings.pendingDeletions
+        binding.tvPending.isVisible = pending > 0 && !running
+        binding.tvPending.text = resources.getQuantityString(R.plurals.sync_pending, pending, pending)
         binding.tvStatus.text = when {
-            working -> getString(R.string.sync_running)
-            waiting -> getString(R.string.sync_waiting)
+            running -> getString(R.string.sync_running)
             error != null -> getString(R.string.sync_failed, message(this, error, settings.lastErrorDetail))
             settings.lastSyncAt == 0L -> getString(R.string.sync_never)
             else -> getString(
@@ -155,6 +170,81 @@ class SyncActivity : AppCompatActivity() {
         }
     }
 
+    private fun pull() = runManual({ CardSync.pull(this) }) { getString(R.string.sync_pulled, it.received) }
+
+    private fun push() = runManual({
+        CardSync.push(this) { names -> withContext(Dispatchers.Main) { allowDeletions(names) } }
+    }) { getString(R.string.sync_pushed, it.sent) }
+
+    /** Runs a manual pull or push, then says how it went. */
+    private fun runManual(action: suspend () -> SyncOutcome, done: (SyncOutcome) -> String) {
+        if (busy) return
+        busy = true
+        render()
+        lifecycleScope.launch {
+            try {
+                val outcome = action()
+                Snackbar.make(binding.root, done(outcome), Snackbar.LENGTH_LONG).show()
+            } catch (e: SyncException) {
+                if (e.reason == SyncException.Reason.CANCELLED) {
+                    Snackbar.make(binding.root, R.string.sync_push_cancelled, Snackbar.LENGTH_LONG).show()
+                } else {
+                    MaterialAlertDialogBuilder(this@SyncActivity)
+                        .setTitle(R.string.title_sync)
+                        .setMessage(message(this@SyncActivity, e.reason, e.message))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            } finally {
+                busy = false
+                render()
+            }
+        }
+    }
+
+    /**
+     * Asks before cards deleted on this phone are deleted from the repository: shows which,
+     * then has the user unlock with the phone's screen lock (fingerprint, face, PIN, pattern
+     * or password). A phone without a screen lock only gets the question.
+     */
+    private suspend fun allowDeletions(names: List<String>): Boolean {
+        val agreed = suspendCancellableCoroutine { cont ->
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.sync_confirm_title)
+                .setMessage(getString(R.string.sync_confirm_body, names.joinToString("\n• ", prefix = "\n\n• ")))
+                .setNegativeButton(R.string.action_cancel) { _, _ -> if (cont.isActive) cont.resume(false) }
+                .setPositiveButton(R.string.action_delete_and_push) { _, _ -> if (cont.isActive) cont.resume(true) }
+                .setOnCancelListener { if (cont.isActive) cont.resume(false) }
+                .show()
+            cont.invokeOnCancellation { dialog.dismiss() }
+        }
+        if (!agreed) return false
+        val authenticators = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+        if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            return true
+        }
+        return suspendCancellableCoroutine { cont ->
+            val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    if (cont.isActive) cont.resume(true)
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    if (cont.isActive) cont.resume(false)
+                }
+                // onAuthenticationFailed: one wrong finger; the prompt stays open for another try.
+            })
+            prompt.authenticate(
+                BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(getString(R.string.sync_confirm_title))
+                    .setSubtitle(getString(R.string.sync_confirm_subtitle, names.size))
+                    .setAllowedAuthenticators(authenticators)
+                    .build()
+            )
+            cont.invokeOnCancellation { prompt.cancelAuthentication() }
+        }
+    }
+
     private fun confirmDisconnect() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.disconnect_title)
@@ -181,6 +271,7 @@ class SyncActivity : AppCompatActivity() {
             SyncException.Reason.UNSUPPORTED -> context.getString(R.string.sync_error_unsupported)
             SyncException.Reason.CORRUPT -> context.getString(R.string.sync_error_corrupt, detail.orEmpty())
             SyncException.Reason.BUSY -> context.getString(R.string.sync_error_busy)
+            SyncException.Reason.CANCELLED -> context.getString(R.string.sync_push_cancelled)
             SyncException.Reason.OTHER -> context.getString(R.string.sync_error_other, detail.orEmpty())
         }
     }

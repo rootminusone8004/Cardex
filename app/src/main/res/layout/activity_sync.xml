@@ -290,18 +290,63 @@
                         android:textColor="@color/textSecondary"
                         android:textSize="13sp" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSyncNow"
+                    <TextView
+                        android:id="@+id/tvPending"
                         android:layout_width="match_parent"
-                        android:layout_height="52dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/bg_rounded_card"
+                        android:lineSpacingMultiplier="1.15"
+                        android:padding="14dp"
+                        android:textColor="@color/primaryOrangeLight"
+                        android:textSize="14sp"
+                        android:visibility="gone"
+                        tools:text="2 cards deleted on this phone are still in the repository."
+                        tools:visibility="visible" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
                         android:layout_marginTop="20dp"
-                        android:text="@string/action_sync_now"
-                        android:textColor="@color/white"
-                        app:backgroundTint="@color/primaryOrange"
-                        app:cornerRadius="26dp"
-                        app:icon="@drawable/ic_git"
-                        app:iconGravity="textStart"
-                        app:iconTint="@color/white" />
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPull"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/action_pull"
+                            android:textColor="@color/white"
+                            app:backgroundTint="@color/primaryOrange"
+                            app:cornerRadius="26dp"
+                            app:icon="@drawable/ic_download"
+                            app:iconGravity="textStart"
+                            app:iconTint="@color/white" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnPush"
+                            android:layout_width="0dp"
+                            android:layout_height="52dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:text="@string/action_push"
+                            android:textColor="@color/white"
+                            app:backgroundTint="@color/primaryOrange"
+                            app:cornerRadius="26dp"
+                            app:icon="@drawable/ic_upload"
+                            app:iconGravity="textStart"
+                            app:iconTint="@color/white" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingMultiplier="1.15"
+                        android:text="@string/sync_pull_push_desc"
+                        android:textColor="@color/textSecondary"
+                        android:textSize="13sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnDisconnect"

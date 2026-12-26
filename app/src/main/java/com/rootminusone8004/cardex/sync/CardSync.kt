@@ -16,14 +16,17 @@ import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** Runs card sync for the app: connecting, syncing on request, and in the background. */
+/**
+ * Runs card sync for the app: connecting, pulling and pushing on request, and syncing in the
+ * background. Background sync never pushes deletions made on this device: they need the user,
+ * and the phone's screen lock, on a manual push.
+ */
 object CardSync {
 
     /** JGit needs Java APIs that arrived in Android 8.0. */
     val supported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
-    const val WORK_NOW = "cardex-sync"
-    private const val WORK_AUTO = "cardex-sync-auto"
+    const val WORK_AUTO = "cardex-sync-auto"
     private const val AUTO_DELAY_SECONDS = 15L
 
     private val mutex = Mutex()
@@ -39,7 +42,10 @@ object CardSync {
     /** First sync with a repository; remembers it (and the derived key, not the passphrase) if it works. */
     suspend fun connect(context: Context, setup: Setup): SyncOutcome {
         val outcome = try {
-            run(context, setup.url, setup.branch, setup.username, setup.token, KeySource.Passphrase(setup.passphrase))
+            run(
+                context, setup.url, setup.branch, setup.username, setup.token,
+                KeySource.Passphrase(setup.passphrase), SyncMode.BOTH_KEEP_DELETIONS,
+            )
         } finally {
             setup.passphrase.fill('\u0000')
         }
@@ -49,8 +55,21 @@ object CardSync {
         return outcome
     }
 
-    /** Syncs with the connected repository, recording how it went. */
-    suspend fun sync(context: Context): SyncOutcome {
+    /** Brings the repository's cards to this device, restoring cards deleted here but not pushed. */
+    suspend fun pull(context: Context): SyncOutcome = run(context, SyncMode.PULL)
+
+    /**
+     * Sends this device's changes to the repository. If cards deleted here would be deleted
+     * there too, [confirmDeletions] is asked first with their names; no means nothing is sent.
+     */
+    suspend fun push(context: Context, confirmDeletions: suspend (List<String>) -> Boolean): SyncOutcome =
+        run(context, SyncMode.push(confirmDeletions))
+
+    /** Pulls, then pushes everything but deletions. */
+    suspend fun syncKeepingDeletions(context: Context): SyncOutcome = run(context, SyncMode.BOTH_KEEP_DELETIONS)
+
+    /** Runs [mode] against the connected repository, recording how it went. */
+    private suspend fun run(context: Context, mode: SyncMode): SyncOutcome {
         val settings = SyncSettings(context)
         val key = settings.key
         val token = settings.token
@@ -58,17 +77,18 @@ object CardSync {
             throw SyncException(SyncException.Reason.PASSPHRASE_CHANGED, "Not connected")
         }
         try {
-            val outcome = run(context, settings.url, settings.branch, settings.username, token, KeySource.Stored(key))
+            val outcome = run(context, settings.url, settings.branch, settings.username, token, KeySource.Stored(key), mode)
             settings.recordSuccess(System.currentTimeMillis(), outcome)
             return outcome
         } catch (e: SyncException) {
-            settings.recordFailure(e)
+            if (e.reason != SyncException.Reason.CANCELLED) settings.recordFailure(e)
             throw e
         }
     }
 
     private suspend fun run(
-        context: Context, url: String, branch: String, username: String, token: String, source: KeySource,
+        context: Context, url: String, branch: String, username: String, token: String,
+        source: KeySource, mode: SyncMode,
     ): SyncOutcome = mutex.withLock {
         AndroidGit.init()
         val app = context.applicationContext as CardexApp
@@ -77,7 +97,7 @@ object CardSync {
             remote = SyncRemote(url, branch, UsernamePasswordCredentialsProvider(username, token)),
             store = RoomSyncStore(app.database.cardDao(), app.repository.imageDir),
         )
-        engine.sync(source)
+        engine.run(source, mode)
     }
 
     /** Syncs soon, in the background, if automatic sync is on; repeated calls are merged. */
@@ -92,22 +112,18 @@ object CardSync {
         WorkManager.getInstance(context).enqueueUniqueWork(WORK_AUTO, ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** Syncs as soon as there is a connection. */
-    fun syncNow(context: Context) {
-        if (!supported || !SyncSettings(context).connected) return
-        val request = OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(online()).build()
-        WorkManager.getInstance(context).enqueueUniqueWork(WORK_NOW, ExistingWorkPolicy.KEEP, request)
-    }
-
     /** Stops syncing and forgets the repository, token and key. Cards stay on the device. */
     fun disconnect(context: Context) {
         WorkManager.getInstance(context).apply {
-            cancelUniqueWork(WORK_NOW)
+            cancelUniqueWork(LEGACY_WORK_NOW)
             cancelUniqueWork(WORK_AUTO)
         }
         SyncSettings(context).clear()
         File(context.filesDir, "sync").deleteRecursively()
     }
+
+    /** Manual sync ran as work before pull and push replaced it. */
+    private const val LEGACY_WORK_NOW = "cardex-sync"
 
     private fun repoDir(context: Context) = File(context.filesDir, "sync/repo")
 
@@ -118,7 +134,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         if (!CardSync.supported || !SyncSettings(applicationContext).connected) return Result.success()
         return try {
-            CardSync.sync(applicationContext)
+            CardSync.syncKeepingDeletions(applicationContext)
             Result.success()
         } catch (e: SyncException) {
             if (e.reason in RETRYABLE && runAttemptCount < 3) Result.retry() else Result.failure()

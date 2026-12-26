@@ -30,6 +30,7 @@
         <item name="materialAlertDialogTheme">@style/CustomMaterialAlertDialogTheme</item>
         <item name="snackbarStyle">@style/Widget.Cardex.Snackbar</item>
         <item name="snackbarButtonStyle">@style/Widget.Cardex.SnackbarButton</item>
+        <item name="snackbarTextViewStyle">@style/Widget.Cardex.SnackbarText</item>
         <item name="popupMenuStyle">@style/Widget.Cardex.PopupMenu</item>
     </style>
 
@@ -68,6 +69,11 @@
 
     <style name="Widget.Cardex.Snackbar" parent="Widget.Material3.Snackbar">
         <item name="backgroundTint">@color/customSurfaceElevated</item>
+    </style>
+
+    <!-- Material 3 expects a light snackbar and gives it dark text; ours is dark. -->
+    <style name="Widget.Cardex.SnackbarText" parent="Widget.Material3.Snackbar.TextView">
+        <item name="android:textColor">@color/textPrimary</item>
     </style>
 
     <style name="Widget.Cardex.SnackbarButton" parent="Widget.Material3.Button.TextButton.Snackbar">

@@ -17,7 +17,10 @@ data class SyncCard(
     val rawText: String = "",
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
-)
+) {
+    /** How to name the card to the user. */
+    fun label(): String = name.ifBlank { company }.ifBlank { emails.lineSequence().firstOrNull().orEmpty() }.ifBlank { uid }
+}
 
 /** A card on this device with its image files. */
 data class LocalCard(val card: SyncCard, val front: File?, val back: File?)
@@ -32,8 +35,11 @@ interface LocalStore {
     /** Adds or replaces the card with [SyncCard.uid], keeping its timestamps. */
     suspend fun put(card: SyncCard, front: ByteArray?, back: ByteArray?)
 
-    /** Removes the card with [uid], which was deleted elsewhere at [deletedAt]. */
-    suspend fun remove(uid: String, deletedAt: Long)
+    /** Removes the card with [uid], which was deleted elsewhere. */
+    suspend fun remove(uid: String)
+
+    /** Drops this device's record that [uid] was deleted, once nothing more needs it. */
+    suspend fun forget(uid: String)
 }
 
 /** What a card file in the repository holds: a card with its image fingerprints, or a deletion. */
@@ -100,6 +106,6 @@ internal sealed class Record {
 class SyncException(val reason: Reason, message: String? = null, cause: Throwable? = null) :
     Exception(message ?: reason.name, cause) {
     enum class Reason {
-        AUTH, NOT_FOUND, NETWORK, WRONG_PASSPHRASE, PASSPHRASE_CHANGED, UNSUPPORTED, CORRUPT, BUSY, OTHER
+        AUTH, NOT_FOUND, NETWORK, WRONG_PASSPHRASE, PASSPHRASE_CHANGED, UNSUPPORTED, CORRUPT, BUSY, CANCELLED, OTHER
     }
 }

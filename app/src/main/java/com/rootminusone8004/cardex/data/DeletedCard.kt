@@ -3,7 +3,7 @@ package com.rootminusone8004.cardex.data
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/** Remembers that a card was deleted, so the deletion reaches other devices through sync. */
+/** A card deleted on this device whose deletion has not been pushed yet (see GitSync). */
 @Entity(tableName = "deleted_cards")
 data class DeletedCard(
     @PrimaryKey val uid: String,

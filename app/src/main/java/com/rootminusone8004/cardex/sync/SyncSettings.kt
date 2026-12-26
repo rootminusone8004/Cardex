@@ -50,11 +50,15 @@ class SyncSettings(context: Context) {
     val lastReceived: Int get() = prefs.getInt(KEY_LAST_RECEIVED, 0)
     val lastSent: Int get() = prefs.getInt(KEY_LAST_SENT, 0)
 
+    /** Cards deleted on this device whose deletion has not been pushed, as of the last sync. */
+    val pendingDeletions: Int get() = prefs.getInt(KEY_PENDING, 0)
+
     fun recordSuccess(at: Long, outcome: SyncOutcome) {
         prefs.edit()
             .putLong(KEY_LAST_SYNC, at)
             .putInt(KEY_LAST_RECEIVED, outcome.received)
             .putInt(KEY_LAST_SENT, outcome.sent)
+            .putInt(KEY_PENDING, outcome.pending)
             .remove(KEY_LAST_ERROR)
             .remove(KEY_LAST_ERROR_DETAIL)
             .apply()
@@ -82,6 +86,7 @@ class SyncSettings(context: Context) {
         const val KEY_LAST_ERROR = "last_error"
         const val KEY_LAST_RECEIVED = "last_received"
         const val KEY_LAST_SENT = "last_sent"
+        const val KEY_PENDING = "pending_deletions"
         const val KEY_LAST_ERROR_DETAIL = "last_error_detail"
         private const val SECRET_TOKEN = "token"
         private const val SECRET_KEY = "key"

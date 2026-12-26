@@ -1,6 +1,6 @@
 # 📇 Cardex
 
-![release: 1.0.1](https://img.shields.io/badge/release-1.0.1-blue.svg)
+![release: 1.1.0](https://img.shields.io/badge/release-1.1.0-blue.svg)
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Cardex" width="50">
 
@@ -35,6 +35,8 @@ Sync is optional and off until you connect a repository.
 
 - Works with any git host over HTTPS with a personal access token (GitHub, GitLab, Gitea, Bitbucket…).
 - Two-way: cards added, edited or deleted on any device reach the others; the later change wins.
+- **Pull** and **Push** are separate: pull only changes the phone, push only changes the repository.
+- **Protected deletions.** A card deleted on the phone is removed from the repository only on a manual push, after you unlock with the phone's screen lock. Automatic sync never sends deletions, and a pull brings back a card deleted by mistake.
 - **End-to-end encrypted.** Every card and photo is encrypted on the device with AES-256-GCM before upload, using a key derived from your passphrase (PBKDF2-HMAC-SHA256). The repository only holds unreadable `.cdx` files. Neither the git host nor anyone with access to the repository can read your cards.
 - The passphrase is never stored. The derived key and the token are sealed with a key in the Android Keystore and left out of backups.
 - The passphrase cannot be recovered. Keep it safe.
@@ -67,6 +69,7 @@ We welcome your contributions! You can:
 - Google ML Kit text recognition (Google Play services)
 - [JGit](https://www.eclipse.org/jgit/) for git sync — EDL-1.0 (BSD-3-Clause)
 - AndroidX WorkManager for background sync — Apache-2.0
+- AndroidX Biometric for confirming deletions with the screen lock — Apache-2.0
 - [Git Logo](https://git-scm.com/downloads/logos) by Jason Long, used for the sync button — CC BY 3.0
 
 ## 🔒 Security

@@ -39,6 +39,7 @@ When sync is on:
   - **Image names.** Photos are named by a keyed HMAC of their contents, which reveals nothing about them.
   - **On the device.** The passphrase is never stored. The derived key and the access token are encrypted with an AES key in the Android Keystore that cannot be exported, and the sync settings and repository cache are excluded from Android backups and device transfers.
   - **In transit.** Only `https://` repository addresses are accepted, and a token placed in the address is refused.
+  - **Deletions.** Cards deleted on the device are removed from the repository only by a manual push, after the user confirms the list and unlocks with the device's screen lock. Background sync never sends deletions, so a card deleted by mistake, or by someone using an unlocked phone briefly, stays in the repository and can be pulled back.
 
 What sync does not hide: the number of cards, the size of each file, and when cards are added, changed or deleted. Anyone who can write to the repository can delete cards or roll them back, though they cannot read or forge them. If the passphrase is lost, the copies in the repository cannot be recovered.
 

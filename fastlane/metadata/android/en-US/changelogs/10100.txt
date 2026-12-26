@@ -1,0 +1,10 @@
+Added
+  - separate Pull and Push buttons for git sync
+  - deleting cards from the repository needs a manual push and your screen lock
+  - pull brings back cards deleted by mistake
+
+Changed
+  - automatic sync no longer sends deletions
+
+Fixed
+  - unreadable pop-up messages
