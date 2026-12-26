@@ -1,5 +1,7 @@
 # 📇 Cardex
 
+![License: MIT](https://img.shields.io/badge/License-MIT-800000.svg)
+&nbsp;&nbsp;
 ![release: 1.1.0](https://img.shields.io/badge/release-1.1.0-blue.svg)
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Cardex" width="50">
