@@ -140,7 +140,9 @@
     <string name="action_edit">Edit</string>
     <string name="action_add_contact">Add to contacts</string>
     <string name="action_more">More options</string>
-    <string name="action_share">Share as text</string>
+    <string name="action_share">Share card</string>
+    <string name="share_tap_hint">Tap the card to share this side\'s photo</string>
+    <string name="action_share_side">Share this side</string>
     <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
     <string name="section_contact">Contact</string>

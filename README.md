@@ -2,7 +2,7 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-800000.svg)
 &nbsp;&nbsp;
-![release: 1.1.0](https://img.shields.io/badge/release-1.1.0-blue.svg)
+![release: 1.2.0](https://img.shields.io/badge/release-1.2.0-blue.svg)
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Cardex" width="50">
 
@@ -15,7 +15,8 @@ Scan both sides of a card, let the app read the details, and keep every card sea
 - 🔍 Reads the card — Fills in name, job title, company, phones, emails, websites and address with on-device text recognition, in English and বাংলা, even in poor light.
 - ✏️ Reviewable — Check and correct the details before they are saved.
 - 🗂️ Searchable — Find a card by any word printed on it.
-- 📞 Actionable — Call, email, open the website or the address on a map, add to contacts, or share.
+- 📞 Actionable — Call, email, open the website or the address on a map, or add to contacts.
+- 📤 Shareable — Send a card's photos and details to WhatsApp, Messenger, Telegram, mail or any other app; tap the card to send just that side.
 - 🔐 Private — Cards stay on your device. No account needed.
 - 🔄 Git sync (optional) — Keep cards in your own git repository and in step across devices, end-to-end encrypted with your passphrase.
 - 🌐 বাংলা — The whole app is available in Bangla.

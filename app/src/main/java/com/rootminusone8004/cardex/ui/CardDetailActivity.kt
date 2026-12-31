@@ -12,7 +12,11 @@ import androidx.activity.viewModels
 import androidx.annotation.DrawableRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.content.res.use
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.rootminusone8004.cardex.R
 import com.rootminusone8004.cardex.data.BusinessCard
@@ -21,6 +25,7 @@ import com.rootminusone8004.cardex.util.CardIntents
 import com.rootminusone8004.cardex.util.applySystemBarInsets
 import com.rootminusone8004.cardex.viewmodel.CardDetailViewModel
 import com.rootminusone8004.cardex.viewmodel.ViewModelFactory
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -37,6 +42,13 @@ class CardDetailActivity : AppCompatActivity() {
         applySystemBarInsets(binding.root)
 
         binding.btnBack.setOnClickListener { finish() }
+        // Tapping the photo shares the card: show the touch, and say so to screen readers.
+        binding.images.ivCard.foreground =
+            obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground)).use { it.getDrawable(0) }
+        ViewCompat.replaceAccessibilityAction(
+            binding.images.ivCard, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
+            getString(R.string.action_share_side), null,
+        )
 
         viewModel.card.observe(this) { card ->
             if (card == null) {
@@ -75,6 +87,14 @@ class CardDetailActivity : AppCompatActivity() {
             DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(card.createdAt)),
         )
 
+        binding.tvShareHint.isVisible = card.frontImagePath != null || card.backImagePath != null
+        binding.images.ivCard.setOnClickListener {
+            // The side on show: the back only when it is picked and exists (see CardImagesBinder).
+            val back = card.backImagePath != null &&
+                (card.frontImagePath == null || binding.images.toggleSide.checkedButtonId == binding.images.btnBack.id)
+            lifecycleScope.launch { CardIntents.shareSide(this@CardDetailActivity, card, back) }
+        }
+        binding.btnShare.setOnClickListener { share(card) }
         binding.btnEdit.setOnClickListener { startActivity(AddEditCardActivity.editIntent(this, card.id)) }
         binding.btnAddContact.setOnClickListener { CardIntents.addToContacts(this, card) }
         binding.btnMore.setOnClickListener { anchor ->
@@ -82,7 +102,6 @@ class CardDetailActivity : AppCompatActivity() {
                 menuInflater.inflate(R.menu.card_detail_menu, menu)
                 setOnMenuItemClickListener {
                     when (it.itemId) {
-                        R.id.action_share -> CardIntents.share(this@CardDetailActivity, card)
                         R.id.action_delete -> confirmDelete(card)
                     }
                     true
@@ -90,6 +109,10 @@ class CardDetailActivity : AppCompatActivity() {
                 show()
             }
         }
+    }
+
+    private fun share(card: BusinessCard) {
+        lifecycleScope.launch { CardIntents.share(this@CardDetailActivity, card) }
     }
 
     private fun addRow(@DrawableRes icon: Int, text: String, onClick: () -> Unit) {

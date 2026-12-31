@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.2.0] - 31-12-2026
+
+### Added
+- share a card to WhatsApp, Messenger, Telegram, mail or any other app with the new Share button on the card page: sends the photos of both sides with the card details as text
+- tap the card photo to share only the side on show, as a photo alone
+- shared photos are named after the card, such as "Rahim Uddin - Front.jpg"
+
+### Changed
+- Share replaces Share as text in the card page's menu, which now only holds Delete
+
 ## [1.1.0] - 26-12-2026
 
 ### Added

@@ -13,7 +13,7 @@ Search by name, company, phone, email or any word printed on the card.
 <ul>
 <li>Call, email, open the website or find the address on a map with one tap</li>
 <li>Add the card to your phone's contacts</li>
-<li>Share the details as text</li>
+<li>Share the card's photos and details to WhatsApp, Messenger, Telegram, mail or any app, or tap the card to share just that side</li>
 <li>Edit the details or add your own notes at any time</li>
 </ul>
 

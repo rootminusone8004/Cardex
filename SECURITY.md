@@ -24,8 +24,8 @@ We currently provide security updates for the following versions:
 
 | Version | Supported |
 |---------|-----------|
-| 0.1.x | ✅ |
-| < 0.1 | ❌ |
+| 1.2.x | ✅ |
+| < 1.2 | ❌ |
 
 Older versions are no longer supported. Please upgrade to the **latest** release.
 

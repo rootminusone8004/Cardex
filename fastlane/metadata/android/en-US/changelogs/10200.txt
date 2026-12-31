@@ -1,0 +1,6 @@
+Added
+  - share a card's photos and details to WhatsApp, Messenger, Telegram, mail or any app
+  - tap the card photo to share only that side
+
+Changed
+  - Share replaces Share as text

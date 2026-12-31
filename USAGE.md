@@ -55,13 +55,13 @@ After scanning, Cardex reads the text on both sides and fills in the form.
 
 ### Card Page
   - Use the **Front** and **Back** buttons to see both sides of the card.
+  - Tap the card photo to share **only the side on show**, as a photo with nothing else.
+  - The share button at the top shares **the whole card**: the photos of both sides and the details as text. Pick WhatsApp, Messenger, Telegram, mail or any other app. Some apps, such as WhatsApp, drop the text when two photos are sent together.
   - Tap a phone number to open the dialer, an email to write a mail, a website to open it, or the address to open it in maps.
   - Long-press any of them to copy it.
   - The person-plus button at the top adds the card to your phone's contacts.
   - The pencil button opens the card for editing.
-  - The three dots show two options.
-    - **Share as text** sends the card details to another app.
-    - **Delete** removes the card and its images. A dialog asks you to confirm.
+  - The three dots show **Delete**, which removes the card and its images. A dialog asks you to confirm.
 
 ### Git Sync
 Cardex can keep your cards in a git repository you own and keep several devices in step. It needs Android 8.0 or newer.

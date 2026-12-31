@@ -135,7 +135,9 @@
     <string name="action_edit">সম্পাদনা</string>
     <string name="action_add_contact">কন্টাক্টে যোগ করুন</string>
     <string name="action_more">আরও বিকল্প</string>
-    <string name="action_share">লেখা হিসেবে শেয়ার</string>
+    <string name="action_share">কার্ড শেয়ার করুন</string>
+    <string name="share_tap_hint">এই পাশের ছবি শেয়ার করতে কার্ডে ট্যাপ করুন</string>
+    <string name="action_share_side">এই পাশ শেয়ার করুন</string>
     <string name="action_delete">মুছুন</string>
     <string name="action_cancel">বাতিল</string>
     <string name="section_contact">যোগাযোগ</string>

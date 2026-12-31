@@ -34,6 +34,13 @@
                 android:layout_weight="1" />
 
             <ImageButton
+                android:id="@+id/btnShare"
+                style="@style/Cardex.TopBarButton"
+                android:contentDescription="@string/action_share"
+                android:src="@drawable/ic_share"
+                app:tint="@color/primaryOrange" />
+
+            <ImageButton
                 android:id="@+id/btnAddContact"
                 style="@style/Cardex.TopBarButton"
                 android:contentDescription="@string/action_add_contact"
@@ -72,6 +79,17 @@
                 <include
                     android:id="@+id/images"
                     layout="@layout/layout_card_images" />
+
+                <TextView
+                    android:id="@+id/tvShareHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:drawablePadding="6dp"
+                    android:gravity="center"
+                    android:text="@string/share_tap_hint"
+                    android:textColor="@color/textSecondary"
+                    android:textSize="12sp" />
 
                 <!-- Identity -->
                 <TextView
