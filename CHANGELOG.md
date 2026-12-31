@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.3.0] - 01-01-2027
+
+### Added
+- encryption is now optional for git sync: turn **Encrypt cards** off when connecting to keep the cards in the repository as readable files, `cards/<id>.json` with the card photos in `images/` as `.jpg`
+- a warning when encryption is off, and the sync page shows whether the repository is encrypted
+- a clear message when a device connects with encryption on to an unencrypted repository, or the other way round
+
+### Changed
+- encryption is chosen once per repository, by the first device that connects to it, and cannot be changed later for that repository; it stays on by default, and encrypted repositories work as before
+- Cardex 1.2.0 and earlier refuse an unencrypted repository instead of misreading it
+
 ## [1.2.0] - 31-12-2026
 
 ### Added

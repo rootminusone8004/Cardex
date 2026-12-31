@@ -105,7 +105,7 @@ class GitSyncTest {
         assertNull(b.cards.getValue("u2").front)
 
         // Nothing changed: nothing to send, and no new commit.
-        val again = engine(a).sync(KeySource.Stored(first.key))
+        val again = engine(a).sync(KeySource.Stored(first.key!!))
         assertEquals(0, again.received + again.sent)
     }
 
@@ -115,7 +115,7 @@ class GitSyncTest {
         val b = device("b")
         a.add(card("u1", "Old", 100))
         a.add(card("u2", "Keep", 100))
-        val key = engine(a).sync(pass()).key
+        val key = engine(a).sync(pass()).key!!
         engine(b).sync(pass())
 
         b.edit("u1") { it.copy(name = "New", updatedAt = 300) }
@@ -136,7 +136,7 @@ class GitSyncTest {
         val a = device("a")
         val b = device("b")
         a.add(card("u1", "Card", 100))
-        val key = engine(a).sync(pass()).key
+        val key = engine(a).sync(pass()).key!!
         engine(b).sync(pass())
 
         a.delete("u1", at = 200)
@@ -168,7 +168,7 @@ class GitSyncTest {
     fun storeSetUpAgainWithAnotherPassphraseIsNoticed() = runBlocking {
         val a = device("a")
         a.add(card("u1", "Card", 100))
-        val key = engine(a).sync(pass()).key
+        val key = engine(a).sync(pass()).key!!
 
         // Someone empties the branch and starts over with another passphrase.
         val b = device("b")
@@ -220,7 +220,7 @@ class GitSyncTest {
         val a = device("a")
         val b = device("b")
         a.add(card("u1", "Rahim Uddin", 100))
-        val key = engine(a).sync(pass()).key
+        val key = engine(a).sync(pass()).key!!
         engine(b).sync(pass())
 
         a.delete("u1", at = 200)
@@ -239,7 +239,7 @@ class GitSyncTest {
         val a = device("a")
         val photo = ByteArray(300) { it.toByte() }
         a.add(card("u1", "Rahim Uddin", 100), front = photo)
-        val key = engine(a).sync(pass()).key
+        val key = engine(a).sync(pass()).key!!
 
         a.delete("u1", at = 200)
         val out = engine(a).pull(KeySource.Stored(key))
@@ -256,7 +256,7 @@ class GitSyncTest {
         val b = device("b")
         a.add(card("u1", "Rahim Uddin", 100))
         a.add(card("u2", "Jane Doe", 100))
-        val key = engine(a).sync(pass()).key
+        val key = engine(a).sync(pass()).key!!
         engine(b).sync(pass())
 
         a.delete("u1", at = 200)
@@ -288,7 +288,7 @@ class GitSyncTest {
         val a = device("a")
         val b = device("b")
         a.add(card("u1", "Old", 100))
-        val key = engine(a).sync(pass()).key
+        val key = engine(a).sync(pass()).key!!
         engine(b).sync(pass())
 
         b.add(card("u2", "Only on b", 150))
@@ -304,5 +304,60 @@ class GitSyncTest {
         engine(a).pull(KeySource.Stored(key))
         assertEquals("Newer on b", a.cards.getValue("u1").card.name)
         assertEquals("Only on b", a.cards.getValue("u2").card.name)
+    }
+
+    @Test
+    fun unencryptedRepositoryHoldsReadableFilesAndSyncs() = runBlocking {
+        val a = device("a")
+        val photo = "JPEGDATA".toByteArray()
+        a.add(card("u1", "Rahim Uddin", 100).copy(phones = "01712-345678"), front = photo)
+        val first = engine(a).sync(KeySource.None)
+        assertNull(first.key)
+        assertEquals(1, first.sent)
+
+        val clone = File(tmp, "look")
+        Git.cloneRepository().setURI(url).setBranch("main").setDirectory(clone).call().close()
+        val meta = org.json.JSONObject(File(clone, "cardex.json").readText())
+        assertEquals("none", meta.getString("encryption"))
+        assertFalse(meta.has("salt"))
+        val cardFile = File(clone, "cards/u1.json")
+        assertTrue("Rahim Uddin" in cardFile.readText() && "01712-345678" in cardFile.readText())
+        val images = File(clone, "images").listFiles()!!.toList()
+        assertEquals(1, images.size)
+        assertTrue(images[0].name.endsWith(".jpg"))
+        assertArrayEquals(photo, images[0].readBytes())
+
+        val b = device("b")
+        assertEquals(1, engine(b).sync(KeySource.None).received)
+        assertEquals("Rahim Uddin", b.cards.getValue("u1").card.name)
+        assertArrayEquals(photo, b.cards.getValue("u1").front!!.readBytes())
+
+        b.edit("u1") { it.copy(name = "Rahim U.", updatedAt = 200) }
+        engine(b).push(KeySource.None)
+        engine(a).pull(KeySource.None)
+        assertEquals("Rahim U.", a.cards.getValue("u1").card.name)
+    }
+
+    @Test
+    fun encryptionMustMatchTheRepository() = runBlocking {
+        val plain = device("plain")
+        plain.add(card("u1", "Card", 100))
+        engine(plain).sync(KeySource.None)
+        try {
+            engine(device("b")).sync(pass())
+            fail("expected a repository that is not encrypted")
+        } catch (e: SyncException) {
+            assertEquals(SyncException.Reason.NOT_ENCRYPTED, e.reason)
+        }
+
+        val encrypted = device("enc")
+        encrypted.add(card("u2", "Card", 100))
+        GitSync(File(encrypted.root, "repo"), SyncRemote(url, "secret", null), encrypted, 1000).sync(pass())
+        try {
+            GitSync(File(tmp, "c/repo"), SyncRemote(url, "secret", null), device("c"), 1000).sync(KeySource.None)
+            fail("expected an encrypted repository")
+        } catch (e: SyncException) {
+            assertEquals(SyncException.Reason.ENCRYPTED, e.reason)
+        }
     }
 }

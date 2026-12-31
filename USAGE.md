@@ -72,11 +72,15 @@ Cardex can keep your cards in a git repository you own and keep several devices 
    - **Repository address**: the https address, e.g. `https://github.com/you/cards.git`.
    - **Branch**: `main` unless you want another.
    - **User name** on the git host, and the **access token**.
-   - **Passphrase**, twice. Use the same passphrase on every device. It cannot be recovered: without it the cards in the repository cannot be read.
+   - **Encrypt cards**: on by default, and recommended. Leave it on to encrypt everything with a **passphrase**, entered twice. Use the same passphrase on every device. It cannot be recovered: without it the cards in the repository cannot be read.
+   - Turn it off to keep the cards in the repository as readable files, without a passphrase. Anyone who can see the repository can then read every name, phone number, email, address and photo, so use a private repository.
+   - The choice is made once, by the first device that connects to the repository, and cannot be changed later. Every other device must connect with the same setting. To switch, disconnect and connect to a new repository or branch.
 4. Tap **Connect and sync**. Cards already on the device are uploaded, and cards already in the repository are downloaded. Cards deleted on this device are not removed from the repository: push them yourself (see below).
 
 How it works:
-  - Every card and photo is encrypted on the device with AES-256-GCM before it is uploaded, using a key derived from your passphrase. The repository only holds unreadable `.cdx` files, plus `cardex.json` (the settings to derive the key) and a README. The number of cards and when they change can still be seen.
+  - **Encrypted repository:** every card and photo is encrypted on the device with AES-256-GCM before it is uploaded, using a key derived from your passphrase. The repository only holds unreadable `.cdx` files, plus `cardex.json` (the settings to derive the key) and a README. The number of cards and when they change can still be seen.
+  - **Unencrypted repository:** the repository holds the files described under [Repository files](#repository-files), readable by anyone who can see it.
+  - The sync page shows whether the connected repository is encrypted.
   - The passphrase is not stored. The derived key and the token are kept on the device, sealed with a key in the Android Keystore, and are left out of backups.
   - **Pull** brings the repository's cards to this phone: new and edited cards, and cards deleted on other devices. It never changes the repository. It also brings back cards you deleted on this phone that were not pushed yet, so use it to recover a card deleted by mistake.
   - **Push** sends this phone's new and edited cards to the repository. It never changes the cards on this phone.
@@ -86,7 +90,7 @@ How it works:
   - **Disconnect** stops syncing and removes the token and key from the device. The cards stay on the device and in the repository.
   - Don't edit the repository's files by hand.
 
-Adding another device: install Cardex, open **Git sync**, and enter the same repository, a token, and the **same passphrase**. The cards in the repository are downloaded, and any cards already on that device are added to the repository.
+Adding another device: install Cardex, open **Git sync**, and enter the same repository, a token, the same **Encrypt cards** setting and, if encrypted, the **same passphrase**. The cards in the repository are downloaded, and any cards already on that device are added to the repository.
 
 If sync fails, the sync page explains why:
   - **The git host refused the user name or token**: check both, and that the token can read and write this repository. Tokens can expire.
@@ -94,6 +98,17 @@ If sync fails, the sync page explains why:
   - **Could not reach the git host**: Cardex tries again by itself when there is a connection.
   - **Wrong passphrase**: the repository was set up with another passphrase.
   - **Set up again with another passphrase**: someone reset the repository with a new passphrase. Disconnect, then connect again with the new one.
+  - **The cards in this repository are encrypted**: turn **Encrypt cards** on and enter the repository's passphrase.
+  - **The cards in this repository are not encrypted**: turn **Encrypt cards** off, or use another repository. If this appears while connected, someone reset the repository: disconnect and connect again.
+
+#### Repository files
+An unencrypted repository holds:
+  - `cardex.json`: `{"app": "Cardex", "format": 1, "encryption": "none"}`, which marks it as unencrypted.
+  - `cards/<id>.json`: one file per card, with `uid` (the same as `<id>`), `name`, `jobTitle`, `company`, `phones`, `emails`, `websites` (one entry per line in each), `address`, `notes`, `rawText` (the recognised text), `createdAt` and `updatedAt` (milliseconds since 1970), and `front` and `back`: the name of the photo in `images/` without `.jpg`, or `null`. A deleted card is kept as `{"uid": …, "deleted": true, "deletedAt": …}`.
+  - `images/<name>.jpg`: the card photos, named by the first 40 hex digits of their SHA-256.
+  - `README.md`.
+
+You can prepare such a repository from cards kept elsewhere, for example a CSV export, and Cardex pulls them in when you connect with **Encrypt cards** off. Give each card a new, unique `uid`. Cards already on the phone are uploaded alongside, so import cards the phone doesn't already have, or they will appear twice. Once Cardex is syncing, don't edit the files by hand.
 
 ## Getting Help or Any Issue
   - If you have any issues or need clarification, feel free to drop them in the [issues](https://github.com/rootminusone8004/Cardex/issues) section.

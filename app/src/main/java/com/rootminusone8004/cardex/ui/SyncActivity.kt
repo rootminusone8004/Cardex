@@ -61,6 +61,8 @@ class SyncActivity : AppCompatActivity() {
         }
 
         binding.btnConnect.setOnClickListener { connect() }
+        binding.switchEncrypt.setOnCheckedChangeListener { _, _ -> renderEncryption() }
+        renderEncryption()
         binding.btnPull.setOnClickListener { pull() }
         binding.btnPush.setOnClickListener { push() }
         binding.btnDisconnect.setOnClickListener { confirmDisconnect() }
@@ -101,7 +103,10 @@ class SyncActivity : AppCompatActivity() {
         if (!connected) return
 
         binding.tvRepo.text = settings.url
-        binding.tvBranch.text = getString(R.string.sync_branch_value, settings.branch)
+        binding.tvBranch.text = getString(
+            R.string.sync_branch_value, settings.branch,
+            getString(if (settings.encrypted) R.string.sync_is_encrypted else R.string.sync_is_plain),
+        )
         val error = settings.lastError
         binding.tvStatus.setTextColor(
             ContextCompat.getColor(this, if (error != null && !running) R.color.status_red else R.color.textSecondary)
@@ -125,11 +130,20 @@ class SyncActivity : AppCompatActivity() {
         }
     }
 
+    /** Passphrase fields when encrypting; a warning when not. */
+    private fun renderEncryption() {
+        val encrypt = binding.switchEncrypt.isChecked
+        binding.layoutPassphrase.isVisible = encrypt
+        binding.tvPlainWarning.isVisible = !encrypt
+        binding.btnConnect.icon = ContextCompat.getDrawable(this, if (encrypt) R.drawable.ic_lock else R.drawable.ic_git)
+    }
+
     private fun connect() {
         val url = text(binding.etUrl.text).trim().removeSuffix("/")
         val branch = text(binding.etBranch.text).trim().ifEmpty { SyncSettings.DEFAULT_BRANCH }
         val username = text(binding.etUsername.text).trim()
         val token = text(binding.etToken.text).trim()
+        val encrypt = binding.switchEncrypt.isChecked
         val pass = binding.etPassphrase.text
         val pass2 = binding.etPassphrase2.text
 
@@ -142,12 +156,14 @@ class SyncActivity : AppCompatActivity() {
         binding.tilBranch.error = if (branch.any { it.isWhitespace() || it in "~^:?*[\\" }) getString(R.string.error_branch) else null
         binding.tilUsername.error = if (username.isEmpty()) getString(R.string.error_required) else null
         binding.tilToken.error = if (token.isEmpty()) getString(R.string.error_required) else null
-        binding.tilPassphrase.error = if ((pass?.length ?: 0) < MIN_PASSPHRASE) getString(R.string.error_passphrase_short) else null
-        binding.tilPassphrase2.error = if (text(pass) != text(pass2)) getString(R.string.error_passphrase_mismatch) else null
+        binding.tilPassphrase.error =
+            if (encrypt && (pass?.length ?: 0) < MIN_PASSPHRASE) getString(R.string.error_passphrase_short) else null
+        binding.tilPassphrase2.error =
+            if (encrypt && text(pass) != text(pass2)) getString(R.string.error_passphrase_mismatch) else null
         val tils = listOf(binding.tilUrl, binding.tilBranch, binding.tilUsername, binding.tilToken, binding.tilPassphrase, binding.tilPassphrase2)
         if (tils.any { it.error != null }) return
 
-        val chars = CharArray(pass!!.length).also { pass.getChars(0, pass.length, it, 0) }
+        val chars = if (encrypt) CharArray(pass!!.length).also { pass.getChars(0, pass.length, it, 0) } else null
         connecting = true
         render()
         lifecycleScope.launch {
@@ -269,6 +285,8 @@ class SyncActivity : AppCompatActivity() {
             SyncException.Reason.WRONG_PASSPHRASE -> context.getString(R.string.sync_error_wrong_passphrase)
             SyncException.Reason.PASSPHRASE_CHANGED -> context.getString(R.string.sync_error_passphrase_changed)
             SyncException.Reason.UNSUPPORTED -> context.getString(R.string.sync_error_unsupported)
+            SyncException.Reason.ENCRYPTED -> context.getString(R.string.sync_error_encrypted)
+            SyncException.Reason.NOT_ENCRYPTED -> context.getString(R.string.sync_error_not_encrypted)
             SyncException.Reason.CORRUPT -> context.getString(R.string.sync_error_corrupt, detail.orEmpty())
             SyncException.Reason.BUSY -> context.getString(R.string.sync_error_busy)
             SyncException.Reason.CANCELLED -> context.getString(R.string.sync_push_cancelled)

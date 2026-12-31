@@ -19,15 +19,20 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.MessageDigest
 import java.util.Base64
 
 /** The key that seals a repository's files, with what is needed to check it against the repository. */
 class SyncKey(val key: ByteArray, val salt: ByteArray, val iterations: Int)
 
-/** Where the key comes from: the passphrase when connecting, the stored key afterwards. */
+/**
+ * Where the key comes from: the passphrase when connecting, the stored key afterwards; or
+ * [None] for a repository that holds the cards unencrypted.
+ */
 sealed class KeySource {
     class Passphrase(val chars: CharArray) : KeySource()
     class Stored(val key: SyncKey) : KeySource()
+    object None : KeySource()
 }
 
 data class SyncRemote(val url: String, val branch: String, val credentials: CredentialsProvider?)
@@ -59,15 +64,20 @@ class SyncMode(
     }
 }
 
-/** [pending]: cards deleted on this device whose deletion has not reached the repository. */
-class SyncOutcome(val received: Int, val sent: Int, val pending: Int, val key: SyncKey)
+/**
+ * [pending]: cards deleted on this device whose deletion has not reached the repository.
+ * [key]: the repository's key, or null if it is not encrypted.
+ */
+class SyncOutcome(val received: Int, val sent: Int, val pending: Int, val key: SyncKey?)
 
 /**
  * Sync between this device's cards and a git repository.
  *
- * The repository holds `cardex.json` (how the key is derived, and a value to check it),
- * `cards/<uid>.cdx` with one encrypted card or deletion each, and `images/<fingerprint>.cdx`
- * with the encrypted photos. A run fetches the branch, makes the local copy match it exactly,
+ * An encrypted repository holds `cardex.json` (how the key is derived, and a value to check
+ * it), `cards/<uid>.cdx` with one encrypted card or deletion each, and
+ * `images/<fingerprint>.cdx` with the encrypted photos. An unencrypted one, chosen when it was
+ * set up and marked so in `cardex.json`, holds the same as readable `cards/<uid>.json` and
+ * `images/<sha-256>.jpg`. A run fetches the branch, makes the local copy match it exactly,
  * and compares every card: whichever side changed it last wins. A pull applies the
  * repository's winners to the device; a push writes the device's winners to the repository,
  * commits and pushes, starting over if someone pushed in between. Deletions made on this
@@ -128,8 +138,8 @@ class GitSync(
                 git.clean().setForce(true).setCleanDirectories(true).call()
             }
 
-            val key = resolveKey(source)
-            val merged = merge(key.key, mode)
+            val (key, codec) = resolveKey(source)
+            val merged = merge(codec, mode)
             if (!mode.push) return SyncOutcome(merged.received, 0, merged.pending, key)
 
             git.add().addFilepattern(".").call()
@@ -199,29 +209,33 @@ class GitSync(
 
     // region Key
 
-    private fun resolveKey(source: KeySource): SyncKey {
+    /** The repository's key (null if unencrypted) and how its files are read and written. */
+    private fun resolveKey(source: KeySource): Pair<SyncKey?, Codec> {
         val metaFile = File(dir, META)
         val b64 = Base64.getEncoder()
         if (!metaFile.exists()) {
-            // A new store, or one that was emptied: set it up with this key.
+            // A new store, or one that was emptied: set it up with this key, or none.
             val key = when (source) {
+                is KeySource.None -> null
                 is KeySource.Stored -> source.key
                 is KeySource.Passphrase -> {
                     val salt = SyncCrypto.newSalt()
                     SyncKey(SyncCrypto.deriveKey(source.chars, salt, newRepoIterations), salt, newRepoIterations)
                 }
             }
-            val meta = JSONObject()
-                .put("app", "Cardex")
-                .put("format", FORMAT)
-                .put("kdf", SyncCrypto.KDF)
-                .put("iterations", key.iterations)
-                .put("salt", b64.encodeToString(key.salt))
-                .put("check", b64.encodeToString(SyncCrypto.encrypt(key.key, CHECK, META)))
+            val meta = JSONObject().put("app", "Cardex").put("format", FORMAT)
+            if (key == null) {
+                meta.put("encryption", PLAIN)
+            } else {
+                meta.put("kdf", SyncCrypto.KDF)
+                    .put("iterations", key.iterations)
+                    .put("salt", b64.encodeToString(key.salt))
+                    .put("check", b64.encodeToString(SyncCrypto.encrypt(key.key, CHECK, META)))
+            }
             metaFile.writeText(meta.toString(2) + "\n")
             val readme = File(dir, "README.md")
-            if (!readme.exists()) readme.writeText(README)
-            return key
+            if (!readme.exists()) readme.writeText(if (key == null) README_PLAIN else README)
+            return key to codec(key)
         }
 
         val meta = try {
@@ -229,14 +243,18 @@ class GitSync(
         } catch (e: JSONException) {
             throw SyncException(SyncException.Reason.UNSUPPORTED)
         }
-        if (meta.optInt("format") != FORMAT || meta.optString("kdf") != SyncCrypto.KDF) {
-            throw SyncException(SyncException.Reason.UNSUPPORTED)
+        if (meta.optInt("format") != FORMAT) throw SyncException(SyncException.Reason.UNSUPPORTED)
+        if (meta.optString("encryption") == PLAIN) {
+            if (source !is KeySource.None) throw SyncException(SyncException.Reason.NOT_ENCRYPTED)
+            return null to codec(null)
         }
+        if (meta.optString("kdf") != SyncCrypto.KDF) throw SyncException(SyncException.Reason.UNSUPPORTED)
         val b64d = Base64.getDecoder()
         val salt = b64d.decode(meta.getString("salt"))
         val iterations = meta.getInt("iterations")
         val check = b64d.decode(meta.getString("check"))
-        return when (source) {
+        val key = when (source) {
+            is KeySource.None -> throw SyncException(SyncException.Reason.ENCRYPTED)
             is KeySource.Stored -> {
                 val key = source.key
                 if (!key.salt.contentEquals(salt) || !opens(key.key, check)) {
@@ -250,6 +268,38 @@ class GitSync(
                 SyncKey(key, salt, iterations)
             }
         }
+        return key to codec(key)
+    }
+
+    /** How files are stored: sealed with the key, or as they are. */
+    private class Codec(
+        val cardExt: String,
+        val imageExt: String,
+        val seal: (ByteArray, String) -> ByteArray,
+        /** The plain bytes, or null if the file was not made by this store (or was altered). */
+        val open: (ByteArray, String) -> ByteArray?,
+        val imageName: (ByteArray) -> String,
+        val cardText: (Record) -> String,
+    )
+
+    private fun codec(key: SyncKey?): Codec = if (key != null) {
+        Codec(
+            cardExt = EXT, imageExt = EXT,
+            seal = { bytes, path -> SyncCrypto.encrypt(key.key, bytes, path) },
+            open = { bytes, path -> SyncCrypto.decrypt(key.key, bytes, path) },
+            imageName = { SyncCrypto.fingerprint(key.key, it) },
+            cardText = { it.toJson() },
+        )
+    } else {
+        Codec(
+            cardExt = ".json", imageExt = ".jpg",
+            seal = { bytes, _ -> bytes },
+            open = { bytes, _ -> bytes },
+            imageName = { bytes ->
+                MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }.take(40)
+            },
+            cardText = { JSONObject(it.toJson()).toString(2) + "\n" },
+        )
     }
 
     private fun opens(key: ByteArray, check: ByteArray) =
@@ -262,21 +312,21 @@ class GitSync(
     private class Merged(val received: Int, val sent: Int, val pending: Int, val sentDeletions: List<String>)
 
     /** Applies [mode] to device and repository files; nothing is committed here. */
-    private suspend fun merge(key: ByteArray, mode: SyncMode): Merged {
+    private suspend fun merge(codec: Codec, mode: SyncMode): Merged {
         val cardsDir = File(dir, CARDS).apply { mkdirs() }
         val imagesDir = File(dir, IMAGES).apply { mkdirs() }
 
         val remote = HashMap<String, Record>()
-        cardsDir.listFiles { f -> f.name.endsWith(EXT) }?.forEach { file ->
+        cardsDir.listFiles { f -> f.name.endsWith(codec.cardExt) }?.forEach { file ->
             val path = "$CARDS/${file.name}"
-            val plain = SyncCrypto.decrypt(key, file.readBytes(), path)
+            val plain = codec.open(file.readBytes(), path)
                 ?: throw SyncException(SyncException.Reason.CORRUPT, path)
             val record = try {
                 Record.parse(String(plain))
             } catch (e: JSONException) {
                 throw SyncException(SyncException.Reason.CORRUPT, path)
             }
-            if (file.name == "${record.uid}$EXT") remote[record.uid] = record
+            if (file.name == "${record.uid}${codec.cardExt}") remote[record.uid] = record
         }
         val local = store.cards().associateBy { it.card.uid }
         val deletions = store.deletions()
@@ -304,26 +354,26 @@ class GitSync(
         val final = HashMap<String, Record>(remote)
 
         fun write(record: Record) {
-            val path = "$CARDS/${record.uid}$EXT"
-            File(dir, path).writeBytes(SyncCrypto.encrypt(key, record.toJson().toByteArray(), path))
+            val path = "$CARDS/${record.uid}${codec.cardExt}"
+            File(dir, path).writeBytes(codec.seal(codec.cardText(record).toByteArray(), path))
             final[record.uid] = record
             sent++
         }
 
         fun sealImage(file: File?): String? {
             val bytes = file?.takeIf { it.isFile }?.readBytes() ?: return null
-            val name = SyncCrypto.fingerprint(key, bytes)
-            val path = "$IMAGES/$name$EXT"
+            val name = codec.imageName(bytes)
+            val path = "$IMAGES/$name${codec.imageExt}"
             val target = File(dir, path)
-            if (!target.exists()) target.writeBytes(SyncCrypto.encrypt(key, bytes, path))
+            if (!target.exists()) target.writeBytes(codec.seal(bytes, path))
             return name
         }
 
         fun openImage(name: String?): ByteArray? {
             if (name == null) return null
-            val path = "$IMAGES/$name$EXT"
+            val path = "$IMAGES/$name${codec.imageExt}"
             val file = File(dir, path).takeIf { it.isFile } ?: return null
-            return SyncCrypto.decrypt(key, file.readBytes(), path)
+            return codec.open(file.readBytes(), path)
         }
 
         fun send(card: LocalCard) {
@@ -373,8 +423,8 @@ class GitSync(
         if (mode.push) {
             // Photos no card refers to any more.
             val used = final.values.filterIsInstance<Record.Card>().flatMap { listOfNotNull(it.front, it.back) }.toSet()
-            imagesDir.listFiles { f -> f.name.endsWith(EXT) }?.forEach { file ->
-                if (file.name.removeSuffix(EXT) !in used) file.delete()
+            imagesDir.listFiles { f -> f.name.endsWith(codec.imageExt) }?.forEach { file ->
+                if (file.name.removeSuffix(codec.imageExt) !in used) file.delete()
             }
         }
         return Merged(received, sent, pending, sentDeletions)
@@ -406,6 +456,7 @@ class GitSync(
         const val CARDS = "cards"
         const val IMAGES = "images"
         const val EXT = ".cdx"
+        const val PLAIN = "none"
         const val FORMAT = 1
         const val ATTEMPTS = 3
         const val TIMEOUT = 30
@@ -416,6 +467,14 @@ class GitSync(
             |This repository stores visiting cards synced by the Cardex app.
             |Everything under `cards/` and `images/` is encrypted with AES-256-GCM using a key derived
             |from a passphrase (see `cardex.json`), so it cannot be read here.
+            |Do not edit these files by hand.
+            |""".trimMargin()
+        val README_PLAIN = """
+            |# Cardex cards
+            |
+            |This repository stores visiting cards synced by the Cardex app, **unencrypted**:
+            |anyone who can see this repository can read them. Each card is a JSON file under
+            |`cards/`, and `images/` holds the card photos.
             |Do not edit these files by hand.
             |""".trimMargin()
     }

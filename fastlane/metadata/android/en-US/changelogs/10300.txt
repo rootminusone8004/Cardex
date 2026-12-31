@@ -1,0 +1,6 @@
+Added
+  - git sync encryption is optional: keep cards as readable files if you prefer
+  - the sync page shows whether the repository is encrypted
+
+Changed
+  - encryption is chosen once per repository and stays on by default

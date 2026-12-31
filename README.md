@@ -2,7 +2,7 @@
 
 ![License: MIT](https://img.shields.io/badge/License-MIT-800000.svg)
 &nbsp;&nbsp;
-![release: 1.2.0](https://img.shields.io/badge/release-1.2.0-blue.svg)
+![release: 1.3.0](https://img.shields.io/badge/release-1.3.0-blue.svg)
 
 <img src="fastlane/metadata/android/en-US/images/icon.png" alt="Cardex" width="50">
 
@@ -18,7 +18,7 @@ Scan both sides of a card, let the app read the details, and keep every card sea
 - 📞 Actionable — Call, email, open the website or the address on a map, or add to contacts.
 - 📤 Shareable — Send a card's photos and details to WhatsApp, Messenger, Telegram, mail or any other app; tap the card to send just that side.
 - 🔐 Private — Cards stay on your device. No account needed.
-- 🔄 Git sync (optional) — Keep cards in your own git repository and in step across devices, end-to-end encrypted with your passphrase.
+- 🔄 Git sync (optional) — Keep cards in your own git repository and in step across devices, end-to-end encrypted with your passphrase, or as readable files if you prefer.
 - 🌐 বাংলা — The whole app is available in Bangla.
 
 > Cardex uses Google Play services for text recognition, so it needs a device with Play services.
@@ -40,9 +40,10 @@ Sync is optional and off until you connect a repository.
 - Two-way: cards added, edited or deleted on any device reach the others; the later change wins.
 - **Pull** and **Push** are separate: pull only changes the phone, push only changes the repository.
 - **Protected deletions.** A card deleted on the phone is removed from the repository only on a manual push, after you unlock with the phone's screen lock. Automatic sync never sends deletions, and a pull brings back a card deleted by mistake.
-- **End-to-end encrypted.** Every card and photo is encrypted on the device with AES-256-GCM before upload, using a key derived from your passphrase (PBKDF2-HMAC-SHA256). The repository only holds unreadable `.cdx` files. Neither the git host nor anyone with access to the repository can read your cards.
+- **End-to-end encrypted, by default.** Every card and photo is encrypted on the device with AES-256-GCM before upload, using a key derived from your passphrase (PBKDF2-HMAC-SHA256). The repository only holds unreadable `.cdx` files. Neither the git host nor anyone with access to the repository can read your cards.
 - The passphrase is never stored. The derived key and the token are sealed with a key in the Android Keystore and left out of backups.
 - The passphrase cannot be recovered. Keep it safe.
+- **Or unencrypted, if you choose.** Turn **Encrypt cards** off when connecting, and the repository holds each card as a readable JSON file and the photos as `.jpg`, so you can browse them on your git host or use them elsewhere. Anyone who can see the repository can then read your cards: use a private repository. The choice is made once per repository.
 
 See [USAGE.md](USAGE.md#git-sync) for setup, and [SECURITY.md](SECURITY.md#how-synced-cards-are-protected) for details.
 

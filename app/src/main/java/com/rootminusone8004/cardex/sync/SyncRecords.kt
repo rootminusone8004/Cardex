@@ -106,6 +106,6 @@ internal sealed class Record {
 class SyncException(val reason: Reason, message: String? = null, cause: Throwable? = null) :
     Exception(message ?: reason.name, cause) {
     enum class Reason {
-        AUTH, NOT_FOUND, NETWORK, WRONG_PASSPHRASE, PASSPHRASE_CHANGED, UNSUPPORTED, CORRUPT, BUSY, CANCELLED, OTHER
+        AUTH, NOT_FOUND, NETWORK, WRONG_PASSPHRASE, PASSPHRASE_CHANGED, UNSUPPORTED, ENCRYPTED, NOT_ENCRYPTED, CORRUPT, BUSY, CANCELLED, OTHER
     }
 }

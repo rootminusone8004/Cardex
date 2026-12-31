@@ -16,7 +16,7 @@
     <!-- Git sync -->
     <string name="title_sync">Git sync</string>
     <string name="action_sync">Git sync</string>
-    <string name="sync_intro">Keep your cards in a git repository you own (GitHub, GitLab, Gitea, Bitbucket…) and in step across your devices. Cards and photos are encrypted on this device with your passphrase before they are uploaded, so the repository only holds unreadable files.</string>
+    <string name="sync_intro">Keep your cards in a git repository you own (GitHub, GitLab, Gitea, Bitbucket…) and in step across your devices. Cards and photos can be encrypted on this device with your passphrase before they are uploaded, so the repository only holds unreadable files.</string>
     <string name="sync_unsupported">Git sync needs Android 8.0 or newer.</string>
     <string name="sync_repo">Repository</string>
     <string name="sync_encryption">Encryption</string>
@@ -29,6 +29,13 @@
     <string name="field_passphrase">Passphrase</string>
     <string name="field_passphrase_confirm">Repeat passphrase</string>
     <string name="sync_passphrase_help">Use the same passphrase on all your devices. It cannot be recovered: without it, the cards in the repository cannot be read.</string>
+    <string name="sync_encrypt">Encrypt cards</string>
+    <string name="sync_encrypt_desc">Recommended. Can\'t be changed later for this repository.</string>
+    <string name="sync_plain_warning">Cards and photos will be stored as readable files. Anyone who can see the repository can read every name, phone number, email and address. Use a private repository.</string>
+    <string name="sync_is_encrypted">Encrypted</string>
+    <string name="sync_is_plain">Not encrypted</string>
+    <string name="sync_error_encrypted">The cards in this repository are encrypted. Connect with Encrypt cards on and its passphrase.</string>
+    <string name="sync_error_not_encrypted">The cards in this repository are not encrypted. Connect with Encrypt cards off, or use another repository. If this happened while connected, disconnect and connect again.</string>
     <string name="action_connect">Connect and sync</string>
     <string name="sync_connect_failed">Could not connect</string>
     <string name="error_url">Enter the repository’s https:// address</string>
@@ -37,7 +44,7 @@
     <string name="error_required">Required</string>
     <string name="error_passphrase_short">Use at least 8 characters</string>
     <string name="error_passphrase_mismatch">The passphrases don’t match</string>
-    <string name="sync_branch_value">Branch: %1$s</string>
+    <string name="sync_branch_value">Branch: %1$s · %2$s</string>
     <string name="sync_auto">Sync automatically</string>
     <string name="sync_auto_desc">After cards change and when Cardex opens, whenever there is a connection. Deletions are never sent automatically: push them yourself.</string>
     <string name="action_pull">Pull</string>

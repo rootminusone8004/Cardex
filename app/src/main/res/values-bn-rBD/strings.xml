@@ -12,7 +12,7 @@
     <!-- Git sync -->
     <string name="title_sync">গিট সিঙ্ক</string>
     <string name="action_sync">গিট সিঙ্ক</string>
-    <string name="sync_intro">আপনার কার্ডগুলো নিজের একটি গিট রিপোজিটরিতে (GitHub, GitLab, Gitea, Bitbucket…) রাখুন এবং সব ডিভাইসে একই রাখুন। আপলোডের আগেই কার্ড ও ছবি এই ডিভাইসে আপনার পাসফ্রেজ দিয়ে এনক্রিপ্ট করা হয়, তাই রিপোজিটরিতে শুধু অপাঠযোগ্য ফাইল থাকে।</string>
+    <string name="sync_intro">আপনার কার্ডগুলো নিজের একটি গিট রিপোজিটরিতে (GitHub, GitLab, Gitea, Bitbucket…) রাখুন এবং সব ডিভাইসে একই রাখুন। আপলোডের আগে কার্ড ও ছবি এই ডিভাইসে আপনার পাসফ্রেজ দিয়ে এনক্রিপ্ট করা যায়, তাতে রিপোজিটরিতে শুধু অপাঠযোগ্য ফাইল থাকে।</string>
     <string name="sync_unsupported">গিট সিঙ্কের জন্য Android 8.0 বা নতুন সংস্করণ প্রয়োজন।</string>
     <string name="sync_repo">রিপোজিটরি</string>
     <string name="sync_encryption">এনক্রিপশন</string>
@@ -24,6 +24,13 @@
     <string name="field_passphrase">পাসফ্রেজ</string>
     <string name="field_passphrase_confirm">পাসফ্রেজ আবার লিখুন</string>
     <string name="sync_passphrase_help">আপনার সব ডিভাইসে একই পাসফ্রেজ ব্যবহার করুন। এটি পুনরুদ্ধার করা যায় না: এটি ছাড়া রিপোজিটরির কার্ডগুলো পড়া যাবে না।</string>
+    <string name="sync_encrypt">কার্ড এনক্রিপ্ট করুন</string>
+    <string name="sync_encrypt_desc">প্রস্তাবিত। এই রিপোজিটরির জন্য পরে বদলানো যাবে না।</string>
+    <string name="sync_plain_warning">কার্ড ও ছবি পড়ার মতো ফাইল হিসেবে রাখা হবে। রিপোজিটরিটি যে দেখতে পায় সে প্রতিটি নাম, ফোন নম্বর, ইমেইল ও ঠিকানা পড়তে পারবে। প্রাইভেট রিপোজিটরি ব্যবহার করুন।</string>
+    <string name="sync_is_encrypted">এনক্রিপ্টেড</string>
+    <string name="sync_is_plain">এনক্রিপ্টেড নয়</string>
+    <string name="sync_error_encrypted">এই রিপোজিটরির কার্ডগুলো এনক্রিপ্টেড। "কার্ড এনক্রিপ্ট করুন" চালু রেখে এর পাসফ্রেজ দিয়ে সংযুক্ত করুন।</string>
+    <string name="sync_error_not_encrypted">এই রিপোজিটরির কার্ডগুলো এনক্রিপ্টেড নয়। "কার্ড এনক্রিপ্ট করুন" বন্ধ রেখে সংযুক্ত করুন, অথবা অন্য রিপোজিটরি ব্যবহার করুন। সংযুক্ত থাকা অবস্থায় এমন হলে বিচ্ছিন্ন করে আবার সংযুক্ত করুন।</string>
     <string name="action_connect">সংযুক্ত করে সিঙ্ক করুন</string>
     <string name="sync_connect_failed">সংযুক্ত করা যায়নি</string>
     <string name="error_url">রিপোজিটরির https:// ঠিকানা দিন</string>
@@ -32,7 +39,7 @@
     <string name="error_required">প্রয়োজনীয়</string>
     <string name="error_passphrase_short">অন্তত ৮টি অক্ষর ব্যবহার করুন</string>
     <string name="error_passphrase_mismatch">পাসফ্রেজ দুটি মেলেনি</string>
-    <string name="sync_branch_value">ব্রাঞ্চ: %1$s</string>
+    <string name="sync_branch_value">ব্রাঞ্চ: %1$s · %2$s</string>
     <string name="sync_auto">স্বয়ংক্রিয়ভাবে সিঙ্ক</string>
     <string name="sync_auto_desc">কার্ড বদলালে এবং Cardex খুললে, যখনই সংযোগ থাকে। মুছে ফেলা কার্ড কখনো স্বয়ংক্রিয়ভাবে পাঠানো হয় না: সেগুলো নিজে পুশ করুন।</string>
     <string name="action_pull">পুল</string>

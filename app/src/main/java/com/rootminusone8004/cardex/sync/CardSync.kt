@@ -36,18 +36,23 @@ object CardSync {
         val branch: String,
         val username: String,
         val token: String,
-        val passphrase: CharArray,
+        /** Null to keep the cards in the repository unencrypted. */
+        val passphrase: CharArray?,
     )
 
-    /** First sync with a repository; remembers it (and the derived key, not the passphrase) if it works. */
+    /**
+     * First sync with a repository; remembers it (and the derived key, not the passphrase) if
+     * it works. Without a passphrase the cards are kept unencrypted.
+     */
     suspend fun connect(context: Context, setup: Setup): SyncOutcome {
+        val source = setup.passphrase?.let { KeySource.Passphrase(it) } ?: KeySource.None
         val outcome = try {
             run(
                 context, setup.url, setup.branch, setup.username, setup.token,
-                KeySource.Passphrase(setup.passphrase), SyncMode.BOTH_KEEP_DELETIONS,
+                source, SyncMode.BOTH_KEEP_DELETIONS,
             )
         } finally {
-            setup.passphrase.fill('\u0000')
+            setup.passphrase?.fill('\u0000')
         }
         val settings = SyncSettings(context)
         settings.connect(setup.url, setup.branch, setup.username, setup.token, outcome.key)
@@ -71,13 +76,13 @@ object CardSync {
     /** Runs [mode] against the connected repository, recording how it went. */
     private suspend fun run(context: Context, mode: SyncMode): SyncOutcome {
         val settings = SyncSettings(context)
-        val key = settings.key
         val token = settings.token
-        if (!settings.connected || key == null || token == null) {
+        val source = if (settings.encrypted) settings.key?.let { KeySource.Stored(it) } else KeySource.None
+        if (!settings.connected || source == null || token == null) {
             throw SyncException(SyncException.Reason.PASSPHRASE_CHANGED, "Not connected")
         }
         try {
-            val outcome = run(context, settings.url, settings.branch, settings.username, token, KeySource.Stored(key), mode)
+            val outcome = run(context, settings.url, settings.branch, settings.username, token, source, mode)
             settings.recordSuccess(System.currentTimeMillis(), outcome)
             return outcome
         } catch (e: SyncException) {

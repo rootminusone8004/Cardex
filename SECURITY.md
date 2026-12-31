@@ -24,14 +24,16 @@ We currently provide security updates for the following versions:
 
 | Version | Supported |
 |---------|-----------|
-| 1.2.x | ✅ |
-| < 1.2 | ❌ |
+| 1.3.x | ✅ |
+| < 1.3 | ❌ |
 
 Older versions are no longer supported. Please upgrade to the **latest** release.
 
 ## How Synced Cards Are Protected
 
 Git sync is optional. Without it, cards and photos never leave the device.
+
+Encryption is on by default. A repository set up with **Encrypt cards** off holds the cards and photos as readable files: anyone who can see the repository, including the git host, can read them, and anyone who can write to it can change them. The protections below apply to encrypted repositories, except for those on the device, in transit and for deletions, which apply to both. Each repository records whether it is encrypted, and Cardex refuses to connect with the other setting, so one repository never mixes encrypted and readable files.
 
 When sync is on:
   - **Encryption on the device.** Each card and photo is encrypted with AES-256-GCM before it is written to the repository. Each file gets a fresh random nonce, and its path is bound in as associated data, so a file that was altered, swapped or renamed is rejected.
@@ -43,7 +45,7 @@ When sync is on:
 
 What sync does not hide: the number of cards, the size of each file, and when cards are added, changed or deleted. Anyone who can write to the repository can delete cards or roll them back, though they cannot read or forge them. If the passphrase is lost, the copies in the repository cannot be recovered.
 
-Recommendations: use a private repository, a token limited to that one repository with read and write access to contents, and a long passphrase that you use nowhere else.
+Recommendations: keep encryption on, use a private repository, a token limited to that one repository with read and write access to contents, and a long passphrase that you use nowhere else. If you turn encryption off, a private repository is essential.
 
 ## Security Best Practices
 

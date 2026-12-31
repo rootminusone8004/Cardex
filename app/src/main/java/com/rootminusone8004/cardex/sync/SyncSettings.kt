@@ -27,24 +27,33 @@ class SyncSettings(context: Context) {
             return SyncKey(key, salt, prefs.getInt(KEY_ITERATIONS, SyncCrypto.DEFAULT_ITERATIONS))
         }
 
-    /** Connected: a repository and its key are set up. */
-    val connected: Boolean get() = url.isNotBlank() && prefs.contains(KEY_SALT)
+    /** The repository keeps cards encrypted (otherwise there is no key). */
+    val encrypted: Boolean get() = !prefs.getBoolean(KEY_PLAIN, false)
+
+    /** Connected: a repository is set up, with its key if it is encrypted. */
+    val connected: Boolean get() = url.isNotBlank() && (prefs.contains(KEY_SALT) || !encrypted)
 
     val lastSyncAt: Long get() = prefs.getLong(KEY_LAST_SYNC, 0)
     val lastError: SyncException.Reason?
         get() = prefs.getString(KEY_LAST_ERROR, null)?.let { runCatching { SyncException.Reason.valueOf(it) }.getOrNull() }
     val lastErrorDetail: String? get() = prefs.getString(KEY_LAST_ERROR_DETAIL, null)
 
-    fun connect(url: String, branch: String, username: String, token: String, key: SyncKey) {
+    /** Remembers the repository; [key] is null for one that keeps cards unencrypted. */
+    fun connect(url: String, branch: String, username: String, token: String, key: SyncKey?) {
         secrets.put(SECRET_TOKEN, token.toByteArray())
-        secrets.put(SECRET_KEY, key.key)
-        prefs.edit()
+        val edit = prefs.edit()
             .putString(KEY_URL, url)
             .putString(KEY_BRANCH, branch)
             .putString(KEY_USER, username)
-            .putString(KEY_SALT, Base64.encodeToString(key.salt, Base64.NO_WRAP))
-            .putInt(KEY_ITERATIONS, key.iterations)
-            .apply()
+        if (key != null) {
+            secrets.put(SECRET_KEY, key.key)
+            edit.putString(KEY_SALT, Base64.encodeToString(key.salt, Base64.NO_WRAP))
+                .putInt(KEY_ITERATIONS, key.iterations)
+                .remove(KEY_PLAIN)
+        } else {
+            edit.remove(KEY_SALT).remove(KEY_ITERATIONS).putBoolean(KEY_PLAIN, true)
+        }
+        edit.apply()
     }
 
     val lastReceived: Int get() = prefs.getInt(KEY_LAST_RECEIVED, 0)
@@ -81,6 +90,7 @@ class SyncSettings(context: Context) {
         const val KEY_USER = "username"
         const val KEY_AUTO = "auto"
         const val KEY_SALT = "salt"
+        const val KEY_PLAIN = "plain"
         const val KEY_ITERATIONS = "iterations"
         const val KEY_LAST_SYNC = "last_sync"
         const val KEY_LAST_ERROR = "last_error"
